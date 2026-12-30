@@ -1,75 +1,125 @@
 import { NextRequest, NextResponse } from "next/server";
-import { parseKrakenTicker } from "@/lib/feeds";
+import { assetById, type Asset } from "@/lib/assets";
+import { deriveStatus, krakenResult, resolvePrice, type Quote } from "@/lib/feeds";
+import type { Candle } from "@/lib/indicators";
 
-/**
- * Public price proxy — no API keys needed.
- * GET /api/prices?pairs=XBTUSD,EURUSD,ETHUSD   → Kraken last-trade prices
- * GET /api/prices?ohlc=XBTUSD&interval=1       → Kraken 1-minute candles
- *
- * Failures return a structured error; the client then shows OFFLINE and
- * pauses trading rather than inventing prices.
- */
+export const dynamic = "force-dynamic";
+const UA = { "User-Agent": "Mozilla/5.0 MJAYTRADE/2.0", Accept: "application/json" };
 
-const KRAKEN = "https://api.kraken.com/0/public";
-const PAIR_RE = /^[A-Z0-9]{5,12}$/;
+async function getJson(url: string, timeoutMs = 8000): Promise<any> {
+  const ctl = new AbortController();
+  const t = setTimeout(() => ctl.abort(), timeoutMs);
+  try {
+    const r = await fetch(url, { headers: UA, signal: ctl.signal, cache: "no-store" });
+    if (!r.ok) throw new Error(`HTTP ${r.status}`);
+    return await r.json();
+  } finally { clearTimeout(t); }
+}
+
+async function kraken(asset: Asset): Promise<{ price: number | null; candles: Candle[]; updatedAt: number }> {
+  const pair = asset.feedSymbol;
+  const [ohlc, ticker] = await Promise.allSettled([
+    getJson(`https://api.kraken.com/0/public/OHLC?pair=${pair}&interval=1`),
+    getJson(`https://api.kraken.com/0/public/Ticker?pair=${pair}`),
+  ]);
+  let candles: Candle[] = [];
+  if (ohlc.status === "fulfilled" && !ohlc.value?.error?.length) {
+    const rows = krakenResult<any[]>(ohlc.value.result, pair) ?? [];
+    candles = rows.slice(-180).map((r: any[]) => ({ t: r[0] * 1000, o: +r[1], h: +r[2], l: +r[3], c: +r[4], v: +r[6] }));
+  }
+  let tickerPrice: number | null = null;
+  if (ticker.status === "fulfilled" && !ticker.value?.error?.length) {
+    const t = krakenResult<any>(ticker.value.result, pair);
+    if (t?.c?.[0]) tickerPrice = parseFloat(t.c[0]);
+  }
+  if (!candles.length && tickerPrice == null) throw new Error("Kraken returned no data");
+  // Live-update last candle with ticker price
+  const price = resolvePrice(tickerPrice, candles);
+  if (price != null && candles.length) {
+    const last = candles[candles.length - 1];
+    candles[candles.length - 1] = { ...last, c: price, h: Math.max(last.h, price), l: Math.min(last.l, price) };
+  }
+  return { price, candles, updatedAt: Date.now() };
+}
+
+async function truefx(asset: Asset): Promise<{ price: number | null; candles: Candle[]; updatedAt: number }> {
+  const res = await fetch(`https://webrates.truefx.com/rates/connect.html?f=csv&c=${encodeURIComponent(asset.feedSymbol)}`,
+    { headers: UA, cache: "no-store" });
+  if (!res.ok) throw new Error(`TrueFX HTTP ${res.status}`);
+  const row = (await res.text()).trim().split(",");
+  if (row.length < 6) throw new Error("TrueFX returned no data");
+  const bid = parseFloat(row[2] + row[3]), ask = parseFloat(row[4] + row[5]);
+  const price = (bid + ask) / 2;
+  const ts = parseInt(row[1], 10) || Date.now();
+  // Single real tick; client accumulates ticks into candles. Seed with Yahoo history if available.
+  let candles: Candle[] = [];
+  try { candles = (await yahoo(asset.feedSymbol.replace("/", "") + "=X")).candles; } catch { /* tick-only */ }
+  if (candles.length) {
+    const last = candles[candles.length - 1];
+    candles[candles.length - 1] = { ...last, c: price, h: Math.max(last.h, price), l: Math.min(last.l, price) };
+  } else {
+    candles = [{ t: ts, o: price, h: price, l: price, c: price }];
+  }
+  return { price, candles, updatedAt: ts };
+}
+
+async function metals(asset: Asset): Promise<{ price: number | null; candles: Candle[]; updatedAt: number }> {
+  const data = await getJson(`https://api.gold-api.com/price/${asset.feedSymbol}`);
+  const price = typeof data?.price === "number" ? data.price : null;
+  if (price == null) throw new Error("Metals feed returned no price");
+  const yahooSym = asset.feedSymbol === "XAU" ? "GC=F" : asset.feedSymbol === "XAG" ? "SI=F" : asset.feedSymbol === "XPD" ? "PA=F" : "PL=F";
+  let candles: Candle[] = [];
+  try { candles = (await yahoo(yahooSym)).candles; } catch { /* tick-only */ }
+  if (candles.length) {
+    const last = candles[candles.length - 1];
+    candles[candles.length - 1] = { ...last, c: price, h: Math.max(last.h, price), l: Math.min(last.l, price) };
+  } else candles = [{ t: Date.now(), o: price, h: price, l: price, c: price }];
+  return { price, candles, updatedAt: Date.now() };
+}
+
+async function yahoo(symbol: string): Promise<{ price: number | null; candles: Candle[]; updatedAt: number }> {
+  const data = await getJson(`https://query1.finance.yahoo.com/v8/finance/chart/${encodeURIComponent(symbol)}?interval=1m&range=1d`);
+  const res = data?.chart?.result?.[0];
+  if (!res) throw new Error("Yahoo returned no data");
+  const ts: number[] = res.timestamp ?? [];
+  const q = res.indicators?.quote?.[0] ?? {};
+  const candles: Candle[] = [];
+  ts.forEach((t, i) => {
+    const o = q.open?.[i], h = q.high?.[i], l = q.low?.[i], c = q.close?.[i];
+    if ([o, h, l, c].every(v => typeof v === "number" && isFinite(v)))
+      candles.push({ t: t * 1000, o, h, l, c, v: q.volume?.[i] ?? 0 });
+  });
+  const metaPrice = typeof res.meta?.regularMarketPrice === "number" ? res.meta.regularMarketPrice : null;
+  const price = resolvePrice(metaPrice, candles);
+  const updatedAt = res.meta?.regularMarketTime ? res.meta.regularMarketTime * 1000 : (candles.length ? candles[candles.length - 1].t : Date.now());
+  return { price, candles: candles.slice(-180), updatedAt };
+}
 
 export async function GET(req: NextRequest) {
-  const { searchParams } = req.nextUrl;
-  const ohlcPair = searchParams.get("ohlc");
-
+  const id = req.nextUrl.searchParams.get("asset") ?? "EURUSD";
+  const asset = assetById(id);
+  if (asset.source === "none" || asset.payout == null) {
+    const q: Quote = { assetId: asset.id, price: null, candles: [], status: "N/A", source: "none", updatedAt: null, note: "No reliable real feed — not tradable" };
+    return NextResponse.json(q);
+  }
   try {
-    if (ohlcPair) {
-      if (!PAIR_RE.test(ohlcPair)) {
-        return NextResponse.json({ error: "Invalid pair" }, { status: 400 });
-      }
-      const interval = [1, 5, 15, 60].includes(Number(searchParams.get("interval")))
-        ? Number(searchParams.get("interval"))
-        : 1;
-      const res = await fetch(`${KRAKEN}/OHLC?pair=${ohlcPair}&interval=${interval}`, {
-        cache: "no-store",
-        signal: AbortSignal.timeout(8000),
-      });
-      if (!res.ok) throw new Error(`Kraken OHLC HTTP ${res.status}`);
-      const json = await res.json();
-      if (Array.isArray(json.error) && json.error.length) throw new Error(json.error.join(", "));
-      const key = Object.keys(json.result ?? {}).find((k) => k !== "last");
-      const rows: unknown[][] = key ? json.result[key] : [];
-      const candles = rows.slice(-120).map((r) => ({
-        time: Number(r[0]) * 1000,
-        open: Number(r[1]), high: Number(r[2]), low: Number(r[3]),
-        close: Number(r[4]), volume: Number(r[6]),
-      })).filter((c) => Number.isFinite(c.close));
-      return NextResponse.json({
-        source: "kraken", pair: ohlcPair, interval, candles,
-        fetchedAt: Date.now(),
-      });
-    }
-
-    const pairsParam = searchParams.get("pairs") ?? "XBTUSD,EURUSD,ETHUSD,GBPUSD,AUDUSD";
-    const pairs = pairsParam.split(",").map((p) => p.trim().toUpperCase()).filter((p) => PAIR_RE.test(p));
-    if (!pairs.length) {
-      return NextResponse.json({ error: "No valid pairs supplied" }, { status: 400 });
-    }
-    const res = await fetch(`${KRAKEN}/Ticker?pair=${pairs.join(",")}`, {
-      cache: "no-store",
-      signal: AbortSignal.timeout(8000),
-    });
-    if (!res.ok) throw new Error(`Kraken Ticker HTTP ${res.status}`);
-    const json = await res.json();
-    if (Array.isArray(json.error) && json.error.length) throw new Error(json.error.join(", "));
-    return NextResponse.json({
-      source: "kraken",
-      prices: parseKrakenTicker(json),
-      fetchedAt: Date.now(),
-    });
-  } catch (err) {
-    return NextResponse.json(
-      {
-        error: "Price feed unavailable",
-        detail: err instanceof Error ? err.message : "Unknown error",
-        fetchedAt: Date.now(),
-      },
-      { status: 502 },
-    );
+    const r = asset.source === "kraken" ? await kraken(asset)
+      : asset.source === "truefx" ? await truefx(asset)
+      : asset.source === "metals" ? await metals(asset)
+      : await yahoo(asset.feedSymbol);
+    const price = resolvePrice(r.price, r.candles);
+    const q: Quote = {
+      assetId: asset.id, price, candles: r.candles,
+      status: deriveStatus(asset, price, r.updatedAt),
+      source: asset.source, updatedAt: r.updatedAt,
+    };
+    return NextResponse.json(q);
+  } catch (e: any) {
+    const q: Quote = {
+      assetId: asset.id, price: null, candles: [],
+      status: deriveStatus(asset, null, null), source: asset.source,
+      updatedAt: null, note: e?.message ?? "Feed unavailable",
+    };
+    return NextResponse.json(q, { status: 200 });
   }
 }
