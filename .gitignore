@@ -1,12 +1,8 @@
 node_modules/
 .next/
 out/
+.env*.local
 .env
-.env.local
-.env.*.local
-!.env.example
-*.tsbuildinfo
 next-env.d.ts
-.vercel
+*.tsbuildinfo
 .DS_Store
-coverage/
