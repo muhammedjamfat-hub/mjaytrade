@@ -1,72 +1,45 @@
-# MJAYTRADE
+# MJAYTRADE v2
 
-Mobile-first trading product by Muhammed — original MJAYTRADE branding and artwork.
-This repository is the standalone codebase for GitHub + Vercel. The Muse Space
-(`trading-app`) is the living prototype; features are ported here per
-[`docs/MIGRATION.md`](docs/MIGRATION.md) so the final UI port happens once, after
-Gold + indicators + admin land in the Space.
-
-## Status — read this first
-
-- **Demo / in-app funds only.** MJAY Real is $0 and locked. Real-money deposits and
-  trading activate only after: business registration → trading licence or
-  white-label broker partner → written payment-gateway approval for the trading
-  merchant category → KYC/AML → segregated client-money accounts → test-mode
-  payments/webhooks/reconciliation. See [`docs/DEPLOYMENT.md`](docs/DEPLOYMENT.md).
-- **Real prices, honestly labelled.** Kraken (crypto + major FX), TrueFX
-  (USD/JPY, EUR/JPY, EUR/CHF, USD/CHF), Gold API metals (XAU/XAG/XPD/XPT),
-  Yahoo Finance delayed quotes (stocks/indices/Brent/exotic crosses, labelled
-  DELAYED with age). WTI and XAG/EUR have no reliable feed: shown as ⊘ N/A and
-  untradable. Nothing is labelled OTC. Stale/offline feeds pause trading;
-  settlement waits for a real price — prices are never invented.
-- **No profit guarantees.** Signals are transparent indicator votes with reasons.
-- MJAY Gold (G) is in-app currency, not cash, and not withdrawable as money.
-
-## Stack
-
-- Next.js 15 (App Router) + React 19 + TypeScript (strict)
-- Tailwind CSS 3
-- Vitest unit tests for the core library
+Pocket Option-style **mobile trading app** under Muhammed's own MJAYTRADE branding —
+full-screen dark chart, Time/Amount BUY/SELL card, bottom nav, asset picker,
+Insights, Gold account/gems/Market, accounts sheet, and an admin dashboard.
+This v2 replaces the v1 scaffold UI so the deployed site matches the app built
+in chat. Original artwork/icons only; no third-party logos or copied assets.
 
 ## Run locally
-
 ```bash
 npm install
-cp .env.example .env.local   # no keys needed for public price feeds
-npm run dev                  # http://localhost:3000
-```
-
-## Verify
-
-```bash
+npm run dev        # http://localhost:3000
+npm test           # unit tests (indicators, Kraken key fix, settlement, signals)
 npm run typecheck
-npm test
 npm run build
 ```
 
-## Layout
-
-```
-src/
-  app/
-    page.tsx            Mobile trading shell (asset picker, live chart, BUY/SELL)
-    admin/page.tsx      Admin dashboard scaffold (needs server auth in production)
-    api/prices/route.ts Kraken public ticker/OHLC proxy (no API keys)
-  lib/
-    assets.ts           Asset catalog: categories, payouts, feed mapping
-    feeds.ts            Feed endpoints, freshness + market-closed rules
-    indicators.ts       SMA/EMA/RSI/MACD/Bollinger/Stochastic/AO/ADX/SAR/
-                        Alligator/Fractals/Chaos Bands/Ichimoku/VWAP
-    signals.ts          Transparent indicator-vote signal engine
-    trades.ts           Trade types, settlement, validation, stats
-    *.test.ts           Vitest suites
-docs/
-  DEPLOYMENT.md         GitHub → Vercel, env vars, DB/auth/payments roadmap
-  MIGRATION.md          Space → repo feature-parity checklist
-```
+## How it works
+- **Prices (real, no API keys)** via `/api/prices?asset=EURUSD`:
+  Kraken live (crypto + major FX), TrueFX (USD/JPY, EUR/JPY, EUR/CHF, USD/CHF),
+  Gold API/metals (gold/silver/palladium/platinum), Yahoo Finance **DELAYED**
+  (stocks/indices/Brent/exotic crosses). WTI & XAG/EUR show ⊘ N/A and cannot be
+  traded. Nothing is labelled OTC; stale/offline feeds pause trading and prices
+  are never invented. Forex/gold closed Fri 22:00–Sun 22:00 UTC; crypto 24/7.
+- **Indicators** genuinely computed from chart candles: Alligator, Fractals,
+  Fractal Chaos Bands, MA, EMA, Bollinger, Ichimoku, Parabolic SAR, VWAP,
+  RSI/MACD/Stochastic/AO/ADX oscillator panel, transparent signal votes.
+- **Accounts**: MJAY Real $0 (not activated), MJAY Gold (in-app G currency,
+  92% payout), MJAY Demo $10,000, Forex MT5/MT4/Shares Real+Demo, My Safe.
+  Balances/trades/history persist in **localStorage** for this stage —
+  production needs a database + auth (see docs/DEPLOYMENT.md).
+- **Admin** at `/admin` (also More → Admin Dashboard): local PIN gate,
+  overview, trades cancel/refund, asset/payout controls that affect the trader
+  UI, limits, maintenance banner, feed health, Gold/gem grants, audit log.
+  Production must add server-side auth before real users/money.
+- **Real deposits are not live**: licensing/white-label broker, KYC/AML,
+  written payment-gateway category approval and segregated client money come
+  first. Deposit rails (NGN bank transfer, card/USSD/mobile money via
+  Paystack/Flutterwave hosted checkout, USDT, international cards) are planned
+  in-app; no payment/bank/card details are collected anywhere.
 
 ## Deploy
-
-See [`docs/DEPLOYMENT.md`](docs/DEPLOYMENT.md) for the exact commands:
-create a (private) GitHub repo, push, import into Vercel, set env vars,
-attach a custom domain.
+See [docs/DEPLOYMENT.md](docs/DEPLOYMENT.md) — push to
+`muhammedjamfat-hub/MJTRAD`, Vercel auto-redeploys.
+Feature parity vs the chat app: [docs/MIGRATION.md](docs/MIGRATION.md).
