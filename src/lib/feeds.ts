@@ -1,123 +1,54 @@
-/**
- * Price-feed adapters and freshness rules.
- *
- * Honesty rules (carried over from the MJAYTRADE Space):
- * - Every quote carries its source and timestamp.
- * - Status is LIVE / DELAYED / OFFLINE / MARKET CLOSED / N/A.
- * - Stale or offline feeds PAUSE trading — prices are never invented,
- *   and settlement waits for a real price instead of faking one.
- * - Nothing is labelled OTC.
- */
-
-import type { Asset, FeedSource } from "./assets";
+import type { Asset } from "./assets";
+import type { Candle } from "./indicators";
 
 export type FeedStatus = "LIVE" | "DELAYED" | "OFFLINE" | "MARKET CLOSED" | "N/A";
-
 export interface Quote {
-  assetId: string;
-  price: number | null;
-  source: FeedSource;
-  /** Epoch ms when the provider says the price was struck (or fetch time). */
-  quotedAt: number | null;
-  fetchedAt: number;
-  status: FeedStatus;
+  assetId: string; price: number | null; candles: Candle[];
+  status: FeedStatus; source: string; updatedAt: number | null; note?: string;
 }
 
-export const FEED_ENDPOINTS = {
-  kraken: {
-    name: "Kraken public API",
-    ticker: "https://api.kraken.com/0/public/Ticker",
-    ohlc: "https://api.kraken.com/0/public/OHLC",
-    keyRequired: false,
-    note: "Crypto + major FX. Real 1-minute candle backfill via OHLC.",
-  },
-  truefx: {
-    name: "TrueFX tick rates",
-    ticker: "https://webrates.truefx.com/rates/connect.html",
-    keyRequired: false,
-    note: "USD/JPY, EUR/JPY, EUR/CHF, USD/CHF tick rates.",
-  },
-  metals: {
-    name: "Gold API (metals)",
-    ticker: "https://api.gold-api.com/price",
-    keyRequired: false,
-    note: "XAU / XAG / XPD / XPT spot. e.g. GET /price/XAU.",
-  },
-  "yahoo-delayed": {
-    name: "Yahoo Finance (delayed)",
-    ticker: "https://query1.finance.yahoo.com/v8/finance/chart",
-    keyRequired: false,
-    note: "Stocks, indices, Brent, exotic crosses. Always labelled DELAYED with age.",
-  },
-  none: {
-    name: "No reliable feed",
-    ticker: "",
-    keyRequired: false,
-    note: "Shown as ⊘ N/A and untradable (WTI, XAG/EUR).",
-  },
-} as const;
-
-/** Max quote age (ms) before a feed is considered stale/offline, per source. */
-export const MAX_AGE_MS: Record<FeedSource, number> = {
-  kraken: 30_000,
-  truefx: 30_000,
-  metals: 60_000,
-  "yahoo-delayed": 30 * 60_000, // delayed quotes: usable, but labelled with age
-  none: 0,
-};
-
 /**
- * Forex/gold market closure: Friday 22:00 UTC → Sunday 22:00 UTC.
- * Crypto trades 24/7. Stocks/indices follow their exchange hours;
- * when their delayed quote goes stale they fall to OFFLINE instead.
+ * Kraken returns result keys in its own canonical form, NOT the pair you
+ * requested: EURUSD -> "ZEURZUSD", XBTUSD -> "XXBTZUSD", XDGUSD -> "XXDGZUSD",
+ * GBPUSD -> "ZGBPZUSD", AUDUSD -> "ZAUDZUSD", ETHUSD -> "XETHZUSD".
+ * Looking up result[requestedPair] therefore misses and yields no price —
+ * that was the v1 "OFFLINE with candles loaded" bug. Always take the single
+ * result entry (or match by suffix) instead of assuming the key.
  */
+export function krakenResult<T>(result: Record<string, T> | undefined | null, requestedPair: string): T | null {
+  if (!result) return null;
+  if (result[requestedPair]) return result[requestedPair];
+  const keys = Object.keys(result).filter(k => k !== "last");
+  if (keys.length === 1) return result[keys[0]];
+  const norm = (s: string) => s.replace(/^[XZ]/, "").replace(/Z(USD|EUR|GBP|JPY)$/, "$1");
+  const match = keys.find(k => norm(k) === norm(requestedPair) || k.endsWith(requestedPair.slice(-3)));
+  return match ? result[match] : null;
+}
+
 export function isMarketClosed(asset: Asset, now = new Date()): boolean {
-  if (asset.category === "Cryptocurrencies") return false;
-  if (asset.category === "Stocks" || asset.category === "Indices") return false;
-  const day = now.getUTCDay(); // 0 Sun … 6 Sat
-  const hour = now.getUTCHours();
-  if (day === 6) return true; // Saturday
-  if (day === 5 && hour >= 22) return true; // Friday from 22:00 UTC
-  if (day === 0 && hour < 22) return true; // Sunday until 22:00 UTC
+  if (asset.crypto247) return false;
+  const day = now.getUTCDay(), hour = now.getUTCHours();
+  // Forex/gold/stocks/indices: closed Fri 22:00 UTC -> Sun 22:00 UTC
+  if (day === 5 && hour >= 22) return true;
+  if (day === 6) return true;
+  if (day === 0 && hour < 22) return true;
   return false;
 }
 
-export function feedStatus(
-  asset: Asset,
-  quotedAt: number | null,
-  now = Date.now(),
-): FeedStatus {
-  if (asset.feed === "none" || asset.payoutPct == null) return "N/A";
-  if (isMarketClosed(asset, new Date(now))) return "MARKET CLOSED";
-  if (quotedAt == null) return "OFFLINE";
-  const age = now - quotedAt;
-  if (age > MAX_AGE_MS[asset.feed]) return "OFFLINE";
-  return asset.feed === "yahoo-delayed" ? "DELAYED" : "LIVE";
+export function deriveStatus(asset: Asset, price: number | null, updatedAt: number | null, now = Date.now()): FeedStatus {
+  if (asset.payout == null || asset.source === "none") return "N/A";
+  if (price == null || updatedAt == null) return isMarketClosed(asset, new Date(now)) ? "MARKET CLOSED" : "OFFLINE";
+  const ageSec = (now - updatedAt) / 1000;
+  if (asset.source === "yahoo") return ageSec > 30 * 60 ? "MARKET CLOSED" : "DELAYED";
+  if (ageSec > 180) return isMarketClosed(asset, new Date(now)) ? "MARKET CLOSED" : "OFFLINE";
+  return "LIVE";
 }
 
-/** A trade may only open on a LIVE or (labelled) DELAYED quote. */
-export const canTrade = (status: FeedStatus): boolean =>
-  status === "LIVE" || status === "DELAYED";
-
-/** Human age label, e.g. "12s ago", "4m ago". */
-export function ageLabel(quotedAt: number | null, now = Date.now()): string {
-  if (quotedAt == null) return "no quote yet";
-  const sec = Math.max(0, Math.floor((now - quotedAt) / 1000));
-  if (sec < 60) return `${sec}s ago`;
-  const min = Math.floor(sec / 60);
-  if (min < 60) return `${min}m ago`;
-  return `${Math.floor(min / 60)}h ${min % 60}m ago`;
+/** Price falls back to latest candle close so a ticker hiccup never blanks the price. */
+export function resolvePrice(tickerPrice: number | null, candles: Candle[]): number | null {
+  if (tickerPrice != null && isFinite(tickerPrice) && tickerPrice > 0) return tickerPrice;
+  const last = candles[candles.length - 1];
+  return last && isFinite(last.c) && last.c > 0 ? last.c : null;
 }
 
-/** Parse a Kraken Ticker response into { pair: lastPrice }. */
-export function parseKrakenTicker(json: unknown): Record<string, number> {
-  const out: Record<string, number> = {};
-  const result = (json as { result?: Record<string, { c?: [string, string] }> })?.result;
-  if (!result) return out;
-  for (const [pair, data] of Object.entries(result)) {
-    const last = data?.c?.[0];
-    const price = last != null ? Number(last) : NaN;
-    if (Number.isFinite(price)) out[pair] = price;
-  }
-  return out;
-}
+export const tradable = (q: Quote | null) => !!q && q.price != null && (q.status === "LIVE" || q.status === "DELAYED");
