@@ -1,88 +1,35 @@
-# MJAYTRADE — Space → Repo Migration Checklist
+# Migration parity — chat app (Space) → this repo (v2)
 
-The Muse Space (`trading-app`) is the living prototype. This repo is the
-standalone Next.js codebase for GitHub/Vercel. The final UI port happens
-**once**, after Gold + extended indicators + admin land in the Space, so we
-don't port a moving target twice.
+## ✅ Ported in v2
+- Full-screen mobile chart: terrain backdrop, price/time axes, current-price
+  pill + dashed lines, high/low labels, live last candle
+- Top bar: avatar/green ring, gift, balance pill, green wallet; gold theme
+- Asset pill, chart menu, indicator button+count, UTC+1 Lagos clock, feed badge
+- Indicators: Alligator, Fractals, Chaos Bands, MA, EMA, Bollinger, Ichimoku,
+  SAR, VWAP + RSI/MACD/Stochastic/AO/ADX panel; manager sheet with settings
+- Time/Amount card, BUY/SELL payout %, Pending + Express trades
+- Bottom nav Trades/Insights/centre mode/Social/More; Classic/Pro/AI/Dynamic
+- Asset picker: 5 tabs, search, ★ favourites, Revenue sort, calendar note,
+  payout % / ⊘ N/A, full catalog with Muhammed's payouts, nothing OTC
+- Feeds: Kraken/TrueFX/metals/Yahoo-delayed, stale-pause, market-closed rule,
+  settlement only on real exit price; EUR/USD OFFLINE bug fixed (Kraken
+  result-key mapping + candle-close fallback)
+- Accounts: Real $0 not activated, Gold G + 92%, Demo, MT5/MT4/Shares, My Safe
+- Gold Top-Up: bags, gem exchange (8/40/200), Sell items/Market, earn rules
+- Insights: real indicator votes, countdown, Copy Insight prefill, own copy count
+- More/profile sheet + panels; quick top-up (NGN/$30/promo/demo); deposit plan
+- Admin `/admin` + in-app entry: overview, cancel/refund, payout/asset
+  controls, limits, maintenance, feed health, grants, audit log, export/deploy
+- Trades settle win/loss/tie vs real price; history/stats; reset demo
 
-Legend: ✅ done in repo · 🟡 scaffold (real but partial) · ⬜ todo (port from Space)
+## 🟡 Scaffold / local-only (by design at this stage)
+- Balances/trades/admin state in localStorage (per device)
+- Admin local PIN (production: server auth + roles)
+- Social Trading / Chat: honest empty states until backend exists
+- TrueFX/metals candle history seeded from Yahoo 1m, live tick on top
 
-## Core library (`src/lib/`)
-
-| Feature | Status | Notes |
-|---|---|---|
-| Asset catalog (5 categories, payouts, N/A) | ✅ | `assets.ts`, matches Space catalog incl. WTI/XAG-EUR ⊘ N/A |
-| Feed endpoints + freshness/market-closed rules | ✅ | `feeds.ts` — LIVE/DELAYED/OFFLINE/N/A, Fri 22:00–Sun 22:00 UTC closure |
-| Indicators: SMA, EMA, RSI, MACD, Bollinger, Stochastic, AO, ADX, SAR | ✅ | `indicators.ts`, unit-tested |
-| Indicators: Alligator, Fractals, Chaos Bands, Ichimoku, VWAP | ✅ | `indicators.ts`, unit-tested |
-| Signal engine (transparent indicator votes) | ✅ | `signals.ts`, no profit guarantees / fake social proof |
-| Trade settlement (win/loss/tie, payout, validation, stats) | ✅ | `trades.ts`, unit-tested |
-| Kraken ticker + OHLC proxy | ✅ | `src/app/api/prices/route.ts`, no keys needed |
-| TrueFX adapter (USD/JPY, EUR/JPY, EUR/CHF, USD/CHF) | ⬜ | Endpoint documented in `feeds.ts`; add server adapter |
-| Metals adapter (XAU/XAG/XPD/XPT) | ⬜ | Endpoint documented; add server adapter |
-| Yahoo delayed adapter (stocks/indices/Brent/exotics) | ⬜ | Endpoint documented; label DELAYED + age |
-
-## Trading UI (`/`)
-
-| Feature | Status | Notes |
-|---|---|---|
-| Mobile shell, MJAYTRADE branding, dark theme | 🟡 | Scaffold layout; full Space look ports later |
-| Asset picker: categories, search, favorites, payout/N/A | ✅ | Favorites persist in localStorage |
-| Live price + status badge + age | ✅ | Kraken assets; other feeds after adapters land |
-| Candlestick chart (real 1m candles) | 🟡 | SVG candles for Kraken assets; full chart (axes, price pill, terrain backdrop, timeframes, line/area) ⬜ |
-| Indicator overlays on chart + manager sheet | ⬜ | Math is done; drawing + toggles/period editing port from Space |
-| Time/Amount card, BUY/SELL with payout % | ✅ | Demo settlement against fresh real quote |
-| Pending Trades / Express Trades | ⬜ | Port from Space |
-| Insights screen + Copy Insight | 🟡 | Signal engine done; Insights UI + settings ⬜ |
-| Modes: Classic / Pro / AI Trader / Dynamic | ⬜ | Port from Space |
-| Bottom nav (Trades, Insights, Classic, Social, More) | ⬜ | Port from Space |
-| More/profile sheet + sub-panels | ⬜ | Port from Space |
-| Quick top-up modal (planned methods, activation route) | ⬜ | No payment collection, ever, pre-activation |
-| Deposit-methods plan screen | 🟡 | In `/admin` Deposits tab + DEPLOYMENT.md; user-facing screen ⬜ |
-
-## Accounts & economy
-
-| Feature | Status | Notes |
-|---|---|---|
-| MJAY Demo ($10,000, persisted) | 🟡 | localStorage now; server ledger with DB |
-| MJAY Real ($0, locked, activation explanation) | 🟡 | Documented; UI port from Space |
-| MJAY Gold (G balance, gold theme, 92% payout boost) | ⬜ | Port after Space Gold build lands |
-| Gold Top-Up (bags / gem exchange / sell items) | ⬜ | Bags stay planned until activation |
-| Gems + Market/inventory earning & selling | ⬜ | Deterministic awards, persisted |
-| Forex MT5/MT4/Shares demo accounts | ⬜ | In-app demo only — no MetaTrader server claims |
-| My Safe transfers | ⬜ | Port from Space |
-
-## Admin (`/admin`)
-
-| Feature | Status | Notes |
-|---|---|---|
-| Overview + activation checklist | 🟡 | Honest empty states; no fake users/revenue |
-| Trades ledger view | 🟡 | Empty state until DB; then open/settled + pause/void |
-| Asset/payout controls | 🟡 | Local edits + audit entries; server config later |
-| Feed health | 🟡 | Live Kraken check; per-feed status after adapters |
-| Economy (Gold/gems/Market) | 🟡 | Rates/bags shown; server ledger later |
-| Deposit queue (planned state) | 🟡 | All rails "Planned — not live" |
-| Audit log | 🟡 | Local scaffold log; append-only server log later |
-| Server auth + admin roles | ⬜ | **Required before production admin use** |
-
-## Platform
-
-| Feature | Status | Notes |
-|---|---|---|
-| Next.js + TS + Tailwind scaffold | ✅ | Builds on Vercel with zero env vars |
-| CI (typecheck/test/build) | ✅ | `.github/workflows/ci.yml` |
-| Database (Neon/Supabase + Prisma) | ⬜ | See DEPLOYMENT.md §7 |
-| Auth (Auth.js/Clerk) + 2FA for admins | ⬜ | See DEPLOYMENT.md §7 |
-| Payments (Paystack/Flutterwave) | ⬜ | **Gated**: licensing, KYC/AML, gateway approval first |
-| KYC/AML provider | ⬜ | Gated with payments |
-| Custom domain | ⬜ | Vercel Domains settings, see DEPLOYMENT.md §5 |
-
-## Porting order (once Space Gold + indicators + admin land)
-
-1. Feed adapters (TrueFX/metals/Yahoo) + server-side quote cache
-2. Full chart + indicator overlays/manager
-3. Bottom nav, modes, More/profile, Insights, Pending/Express
-4. Accounts (Gold, MT4/MT5/Shares demo, My Safe) + Gold Top-Up/gems/Market
-5. Database + auth; move balances/trades/settlement server-side
-6. Admin auth + server-backed controls/audit
-7. Only then: payments/KYC behind the activation gates
+## ⬜ Production backend (next phase)
+- Database + auth + multi-user ledger
+- Server-side trade settlement & price streaming (websockets)
+- Payments (Paystack/Flutterwave) after licensing/KYC/gateway approval
+- KYC/AML, segregated client money, responsible-trading controls
