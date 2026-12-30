@@ -1,0 +1,216 @@
+"use client";
+import { useEffect, useRef } from "react";
+import {
+  adx, alligator, awesomeOscillator, bollinger, chaosBands, ema, fractals, ichimoku,
+  macd, parabolicSar, rsi, sma, stochastic, vwap, type Candle, type Series,
+} from "@/lib/indicators";
+import { fmtPrice } from "@/lib/assets";
+import type { Trade } from "@/lib/trades";
+
+interface Props {
+  candles: Candle[]; price: number | null; decimals: number;
+  indicators: string[]; settings: Record<string, number>;
+  gold: boolean; openTrades: Trade[];
+}
+const OSC = ["rsi", "macd", "stochastic", "ao", "adx"];
+
+export default function Chart({ candles, price, decimals, indicators, settings, gold, openTrades }: Props) {
+  const ref = useRef<HTMLCanvasElement>(null);
+  const wrapRef = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    const canvas = ref.current, wrap = wrapRef.current;
+    if (!canvas || !wrap) return;
+    const draw = () => {
+      const W = wrap.clientWidth, H = wrap.clientHeight;
+      if (!W || !H) return;
+      const dpr = Math.min(window.devicePixelRatio || 1, 2);
+      canvas.width = W * dpr; canvas.height = H * dpr;
+      canvas.style.width = W + "px"; canvas.style.height = H + "px";
+      const ctx = canvas.getContext("2d"); if (!ctx) return;
+      ctx.scale(dpr, dpr);
+      // background
+      const bg = ctx.createLinearGradient(0, 0, 0, H);
+      if (gold) { bg.addColorStop(0, "#1a1405"); bg.addColorStop(1, "#0d0a02"); }
+      else { bg.addColorStop(0, "#0a1628"); bg.addColorStop(1, "#060d1a"); }
+      ctx.fillStyle = bg; ctx.fillRect(0, 0, W, H);
+      // original mountain/terrain backdrop
+      const ridge = (base: number, amp: number, color: string, seed: number) => {
+        ctx.beginPath(); ctx.moveTo(0, H);
+        for (let x = 0; x <= W; x += 8) {
+          const y = base - Math.abs(Math.sin(x / 90 + seed)) * amp - Math.sin(x / 37 + seed * 2) * amp * 0.35;
+          ctx.lineTo(x, y);
+        }
+        ctx.lineTo(W, H); ctx.closePath(); ctx.fillStyle = color; ctx.fill();
+      };
+      ridge(H * 0.92, H * 0.34, gold ? "rgba(212,175,55,0.07)" : "rgba(43,108,176,0.10)", 1.7);
+      ridge(H * 0.98, H * 0.22, gold ? "rgba(212,175,55,0.10)" : "rgba(27,77,140,0.14)", 4.2);
+      if (gold) { // vault coins
+        ctx.fillStyle = "rgba(240,200,80,0.20)";
+        for (let i = 0; i < 26; i++) { const x = (i * 67) % W, y = H - 14 - ((i * 29) % 46); ctx.beginPath(); ctx.ellipse(x, y, 13, 4, 0, 0, Math.PI * 2); ctx.fill(); }
+      }
+
+      const axisW = 58, timeH = 20;
+      const oscId = OSC.find(o => indicators.includes(o));
+      const oscH = oscId ? Math.round(H * 0.20) : 0;
+      const plotW = W - axisW, plotH = H - timeH - oscH;
+      const view = candles.slice(-90);
+      const offset = candles.length - view.length;
+      if (!view.length) {
+        ctx.fillStyle = "#8aa0b8"; ctx.font = "14px system-ui"; ctx.textAlign = "center";
+        ctx.fillText("Waiting for real market data…", W / 2, H / 2);
+        return;
+      }
+      // overlay series (full length, sliced to view)
+      const closes = candles.map(c => c.c);
+      const overlays: { s: Series; color: string; width?: number; dash?: number[] }[] = [];
+      const has = (id: string) => indicators.includes(id);
+      if (has("alligator")) { const a = alligator(candles); overlays.push({ s: a.jaw, color: "#3182ce" }, { s: a.teeth, color: "#e53e3e" }, { s: a.lips, color: "#38a169" }); }
+      if (has("chaos")) { const b = chaosBands(candles); overlays.push({ s: b.upper, color: "rgba(160,120,220,0.7)", dash: [4, 4] }, { s: b.lower, color: "rgba(160,120,220,0.7)", dash: [4, 4] }); }
+      if (has("ma")) overlays.push({ s: sma(closes, settings.ma || 20), color: "#ecc94b" });
+      if (has("ema")) overlays.push({ s: ema(closes, settings.ema || 21), color: "#ed64a6" });
+      if (has("bollinger")) { const b = bollinger(candles, settings.bb || 20); overlays.push({ s: b.mid, color: "rgba(99,179,237,0.8)" }, { s: b.upper, color: "rgba(99,179,237,0.45)" }, { s: b.lower, color: "rgba(99,179,237,0.45)" }); }
+      if (has("ichimoku")) { const i = ichimoku(candles); overlays.push({ s: i.tenkan, color: "#fc8181" }, { s: i.kijun, color: "#63b3ed" }, { s: i.senkouA, color: "rgba(72,187,120,0.6)" }, { s: i.senkouB, color: "rgba(245,101,101,0.6)" }); }
+      if (has("vwap")) overlays.push({ s: vwap(candles), color: "#b794f4", dash: [6, 3] });
+
+      let min = Math.min(...view.map(c => c.l)), max = Math.max(...view.map(c => c.h));
+      overlays.forEach(o => o.s.slice(offset).forEach(v => { if (v != null && isFinite(v)) { min = Math.min(min, v); max = Math.max(max, v); } }));
+      if (price != null) { min = Math.min(min, price); max = Math.max(max, price); }
+      const pad = (max - min) * 0.08 || max * 0.001;
+      min -= pad; max += pad;
+      const x = (i: number) => (i + 0.5) * (plotW / view.length);
+      const y = (v: number) => plotH - ((v - min) / (max - min)) * plotH;
+      // grid + price axis
+      ctx.font = "10px system-ui"; ctx.textAlign = "left";
+      for (let g = 0; g <= 5; g++) {
+        const v = min + (max - min) * g / 5, yy = y(v);
+        ctx.strokeStyle = "rgba(120,150,190,0.12)"; ctx.beginPath(); ctx.moveTo(0, yy); ctx.lineTo(plotW, yy); ctx.stroke();
+        ctx.fillStyle = "#7d93ad"; ctx.fillText(fmtPrice(v, decimals), plotW + 5, yy + 3);
+      }
+      // time axis
+      ctx.textAlign = "center";
+      view.forEach((c, i) => {
+        if (i % 18 !== 0) return;
+        const d = new Date(c.t);
+        ctx.fillStyle = "#7d93ad";
+        ctx.fillText(`${String(d.getHours()).padStart(2, "0")}:${String(d.getMinutes()).padStart(2, "0")}`, x(i), H - 6);
+      });
+      // high/low labels
+      const hi = view.reduce((a, c) => c.h > a.h ? c : a, view[0]);
+      const lo = view.reduce((a, c) => c.l < a.l ? c : a, view[0]);
+      ctx.fillStyle = "#a8c0da"; ctx.textAlign = "left";
+      ctx.fillText("▲ " + fmtPrice(hi.h, decimals), 8, Math.max(12, y(hi.h) - 6));
+      ctx.fillText("▼ " + fmtPrice(lo.l, decimals), 8, Math.min(plotH - 4, y(lo.l) + 14));
+      // overlay lines
+      const drawLine = (s: Series, color: string, width = 1.4, dash: number[] = []) => {
+        ctx.strokeStyle = color; ctx.lineWidth = width; ctx.setLineDash(dash); ctx.beginPath();
+        let started = false;
+        s.slice(offset).forEach((v, i) => {
+          if (v == null || !isFinite(v)) { started = false; return; }
+          if (!started) { ctx.moveTo(x(i), y(v)); started = true; } else ctx.lineTo(x(i), y(v));
+        });
+        ctx.stroke(); ctx.setLineDash([]);
+      };
+      overlays.forEach(o => drawLine(o.s, o.color, o.width, o.dash));
+      // candles
+      const cw = Math.max(2, (plotW / view.length) * 0.62);
+      view.forEach((c, i) => {
+        const up = c.c >= c.o;
+        const col = gold && i === view.length - 1 ? "#f0c850" : up ? "#1db954" : "#e63b4e";
+        ctx.strokeStyle = col; ctx.fillStyle = col; ctx.lineWidth = 1;
+        ctx.beginPath(); ctx.moveTo(x(i), y(c.h)); ctx.lineTo(x(i), y(c.l)); ctx.stroke();
+        const top = y(Math.max(c.o, c.c)), bot = y(Math.min(c.o, c.c));
+        ctx.fillRect(x(i) - cw / 2, top, cw, Math.max(1.5, bot - top));
+      });
+      // fractals
+      if (has("fractals")) {
+        const fr = fractals(candles);
+        ctx.fillStyle = "#f6ad55";
+        fr.up.slice(offset).forEach((v, i) => { if (v != null) { ctx.beginPath(); ctx.moveTo(x(i), y(v) - 10); ctx.lineTo(x(i) - 4, y(v) - 3); ctx.lineTo(x(i) + 4, y(v) - 3); ctx.fill(); } });
+        fr.down.slice(offset).forEach((v, i) => { if (v != null) { ctx.beginPath(); ctx.moveTo(x(i), y(v) + 10); ctx.lineTo(x(i) - 4, y(v) + 3); ctx.lineTo(x(i) + 4, y(v) + 3); ctx.fill(); } });
+      }
+      // parabolic SAR dots
+      if (has("sar")) {
+        ctx.fillStyle = "#fbd38d";
+        parabolicSar(candles).slice(offset).forEach((v, i) => { if (v != null) { ctx.beginPath(); ctx.arc(x(i), y(v), 1.8, 0, Math.PI * 2); ctx.fill(); } });
+      }
+      // open trade entry lines
+      openTrades.forEach(t => {
+        ctx.strokeStyle = t.direction === "BUY" ? "rgba(29,185,84,0.8)" : "rgba(230,59,78,0.8)";
+        ctx.setLineDash([5, 4]); ctx.beginPath(); ctx.moveTo(0, y(t.entry)); ctx.lineTo(plotW, y(t.entry)); ctx.stroke(); ctx.setLineDash([]);
+        ctx.fillStyle = t.direction === "BUY" ? "#1db954" : "#e63b4e";
+        ctx.fillText(`${t.direction} ${fmtPrice(t.entry, decimals)}`, 8, y(t.entry) - 4);
+      });
+      // current price line + pill + dashed vertical
+      if (price != null) {
+        const yy = y(price);
+        const lastUp = view[view.length - 1].c >= view[view.length - 1].o;
+        const col = gold ? "#d4af37" : lastUp ? "#1db954" : "#e63b4e";
+        ctx.strokeStyle = col; ctx.setLineDash([4, 4]); ctx.lineWidth = 1;
+        ctx.beginPath(); ctx.moveTo(0, yy); ctx.lineTo(plotW, yy); ctx.stroke();
+        ctx.beginPath(); ctx.moveTo(x(view.length - 1), 0); ctx.lineTo(x(view.length - 1), plotH); ctx.stroke();
+        ctx.setLineDash([]);
+        ctx.fillStyle = col;
+        const label = fmtPrice(price, decimals);
+        ctx.beginPath(); ctx.roundRect(plotW + 2, yy - 10, axisW - 4, 20, 5); ctx.fill();
+        ctx.fillStyle = "#fff"; ctx.font = "bold 10px system-ui"; ctx.textAlign = "center";
+        ctx.fillText(label, plotW + axisW / 2, yy + 3.5);
+      }
+      // oscillator panel
+      if (oscId && oscH > 30) {
+        const top = plotH + 2, h = oscH - 6;
+        ctx.strokeStyle = "rgba(120,150,190,0.25)"; ctx.beginPath(); ctx.moveTo(0, top); ctx.lineTo(plotW, top); ctx.stroke();
+        let series: { s: Series; color: string }[] = [], loV = 0, hiV = 100, label = "";
+        if (oscId === "rsi") { series = [{ s: rsi(candles, settings.rsi || 14), color: "#b794f4" }]; label = `RSI ${settings.rsi || 14}`; }
+        else if (oscId === "stochastic") { const s = stochastic(candles); series = [{ s: s.k, color: "#63b3ed" }, { s: s.d, color: "#f6ad55" }]; label = "Stochastic 14·3·3"; }
+        else if (oscId === "macd") {
+          const m = macd(candles); series = [{ s: m.line, color: "#63b3ed" }, { s: m.signal, color: "#f6ad55" }];
+          const vals = [...m.line, ...m.signal, ...m.hist].filter(v => v != null) as number[];
+          loV = Math.min(...vals, 0); hiV = Math.max(...vals, 0); label = "MACD 12·26·9";
+          const zeroY = top + h - ((0 - loV) / (hiV - loV || 1)) * h;
+          m.hist.slice(offset).forEach((v, i) => {
+            if (v == null) return;
+            const yy = top + h - ((v - loV) / (hiV - loV || 1)) * h;
+            ctx.fillStyle = v >= 0 ? "rgba(29,185,84,0.6)" : "rgba(230,59,78,0.6)";
+            ctx.fillRect(x(i) - cw / 2, Math.min(yy, zeroY), cw, Math.abs(zeroY - yy));
+          });
+        } else if (oscId === "ao") {
+          const s = awesomeOscillator(candles); series = [{ s, color: "#4fd1c5" }];
+          const vals = s.filter(v => v != null) as number[];
+          loV = Math.min(...vals, 0); hiV = Math.max(...vals, 0); label = "Awesome Oscillator";
+        } else if (oscId === "adx") {
+          const a = adx(candles); series = [{ s: a.adx, color: "#ecc94b" }, { s: a.pdi, color: "#48bb78" }, { s: a.mdi, color: "#fc8181" }];
+          label = "ADX 14";
+        }
+        if (oscId === "rsi" || oscId === "stochastic") {
+          [30, 70].forEach(v => {
+            const yy = top + h - (v / 100) * h;
+            ctx.strokeStyle = "rgba(120,150,190,0.3)"; ctx.setLineDash([3, 4]);
+            ctx.beginPath(); ctx.moveTo(0, yy); ctx.lineTo(plotW, yy); ctx.stroke(); ctx.setLineDash([]);
+            ctx.fillStyle = "#7d93ad"; ctx.textAlign = "left"; ctx.font = "9px system-ui";
+            ctx.fillText(String(v), plotW + 5, yy + 3);
+          });
+        }
+        series.forEach(({ s, color }) => {
+          ctx.strokeStyle = color; ctx.lineWidth = 1.4; ctx.beginPath();
+          let started = false;
+          s.slice(offset).forEach((v, i) => {
+            if (v == null || !isFinite(v)) { started = false; return; }
+            const yy = top + h - ((v - loV) / (hiV - loV || 1)) * h;
+            if (!started) { ctx.moveTo(x(i), yy); started = true; } else ctx.lineTo(x(i), yy);
+          });
+          ctx.stroke();
+        });
+        const cur = series[0]?.s.filter(v => v != null).pop();
+        ctx.fillStyle = "#a8c0da"; ctx.font = "10px system-ui"; ctx.textAlign = "left";
+        ctx.fillText(label + (cur != null ? `  ${cur.toFixed(2)}` : "  needs more candles"), 8, top + 12);
+      }
+    };
+    draw();
+    const ro = new ResizeObserver(draw);
+    ro.observe(wrap);
+    return () => ro.disconnect();
+  }, [candles, price, decimals, indicators, settings, gold, openTrades]);
+
+  return <div ref={wrapRef} className="absolute inset-0"><canvas ref={ref} /></div>;
+}
