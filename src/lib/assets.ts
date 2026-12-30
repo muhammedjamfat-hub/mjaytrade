@@ -1,105 +1,76 @@
-/**
- * MJAYTRADE asset catalog.
- * `payoutPct: null` means N/A — shown as ⊘ N/A and NOT tradable.
- * Nothing here is labelled OTC; every tradable asset maps to a real feed.
- */
-
-export type AssetCategory =
-  | "Currencies"
-  | "Cryptocurrencies"
-  | "Commodities"
-  | "Stocks"
-  | "Indices";
-
-export type FeedSource = "kraken" | "truefx" | "metals" | "yahoo-delayed" | "none";
-
+export type Category = "Currencies" | "Cryptocurrencies" | "Commodities" | "Stocks" | "Indices";
+export type FeedSource = "kraken" | "truefx" | "metals" | "yahoo" | "none";
 export interface Asset {
-  id: string;
-  symbol: string;
-  name: string;
-  category: AssetCategory;
-  /** Profit % on a winning trade, or null for N/A (untradable). */
-  payoutPct: number | null;
-  feed: FeedSource;
-  /** Provider-specific symbol (Kraken pair / Yahoo ticker), if any. */
-  feedSymbol?: string;
-  /** Decimal places for price display. */
+  id: string; name: string; symbol: string; category: Category;
+  payout: number | null; // null = N/A, untradable
+  source: FeedSource;
+  /** provider symbol: Kraken pair, TrueFX pair, metal code, or Yahoo symbol */
+  feedSymbol: string;
+  icon: string; // short original monogram drawn in a circle
+  color: string;
   decimals: number;
+  crypto247?: boolean;
 }
-
-const cur = (symbol: string, feed: FeedSource, feedSymbol?: string, decimals = 5): Asset => ({
-  id: symbol.replace("/", "").toLowerCase(),
-  symbol, name: symbol, category: "Currencies", payoutPct: 92, feed, feedSymbol, decimals,
-});
-
+const A = (a: Asset) => a;
 export const ASSETS: Asset[] = [
-  // ---- Currencies (+92%) ----
-  cur("EUR/USD", "kraken", "EURUSD"),
-  cur("GBP/USD", "kraken", "GBPUSD"),
-  cur("AUD/USD", "kraken", "AUDUSD"),
-  cur("AUD/CAD", "yahoo-delayed", "AUDCAD=X"),
-  cur("USD/JPY", "truefx", "USD/JPY", 3),
-  cur("EUR/JPY", "truefx", "EUR/JPY", 3),
-  cur("EUR/CHF", "truefx", "EUR/CHF"),
-  cur("USD/CHF", "truefx", "USD/CHF"),
-  cur("AED/CNY", "yahoo-delayed", "AEDCNY=X", 4),
-  cur("EUR/RUB", "yahoo-delayed", "EURRUB=X", 4),
-  cur("LBP/USD", "yahoo-delayed", "LBPUSD=X", 6),
-  cur("QAR/CNY", "yahoo-delayed", "QARCNY=X", 4),
-  cur("USD/BRL", "yahoo-delayed", "USDBRL=X", 4),
-
-  // ---- Cryptocurrencies ----
-  { id: "avax", symbol: "AVAX/USD", name: "Avalanche", category: "Cryptocurrencies", payoutPct: 92, feed: "kraken", feedSymbol: "AVAXUSD", decimals: 2 },
-  { id: "btcetf", symbol: "BTC ETF", name: "Bitcoin ETF", category: "Cryptocurrencies", payoutPct: 92, feed: "yahoo-delayed", feedSymbol: "IBIT", decimals: 2 },
-  { id: "trx", symbol: "TRX/USD", name: "TRON", category: "Cryptocurrencies", payoutPct: 92, feed: "kraken", feedSymbol: "TRXUSD", decimals: 4 },
-  { id: "sol", symbol: "SOL/USD", name: "Solana", category: "Cryptocurrencies", payoutPct: 78, feed: "kraken", feedSymbol: "SOLUSD", decimals: 2 },
-  { id: "doge", symbol: "DOGE/USD", name: "Dogecoin", category: "Cryptocurrencies", payoutPct: 75, feed: "kraken", feedSymbol: "XDGUSD", decimals: 4 },
-  { id: "dot", symbol: "DOT/USD", name: "Polkadot", category: "Cryptocurrencies", payoutPct: 61, feed: "kraken", feedSymbol: "DOTUSD", decimals: 3 },
-  { id: "link", symbol: "LINK/USD", name: "Chainlink", category: "Cryptocurrencies", payoutPct: 57, feed: "kraken", feedSymbol: "LINKUSD", decimals: 3 },
-  { id: "btc", symbol: "BTC/USD", name: "Bitcoin", category: "Cryptocurrencies", payoutPct: 52, feed: "kraken", feedSymbol: "XBTUSD", decimals: 1 },
-  { id: "bnb", symbol: "BNB/USD", name: "BNB", category: "Cryptocurrencies", payoutPct: 49, feed: "yahoo-delayed", feedSymbol: "BNB-USD", decimals: 2 },
-  { id: "eth", symbol: "ETH/USD", name: "Ethereum", category: "Cryptocurrencies", payoutPct: 41, feed: "kraken", feedSymbol: "ETHUSD", decimals: 2 },
-
-  // ---- Commodities ----
-  { id: "brent", symbol: "BRENT", name: "Brent Oil", category: "Commodities", payoutPct: 80, feed: "yahoo-delayed", feedSymbol: "BZ=F", decimals: 2 },
-  { id: "xag", symbol: "XAG/USD", name: "Silver", category: "Commodities", payoutPct: 80, feed: "metals", feedSymbol: "XAG", decimals: 3 },
-  { id: "xau", symbol: "XAU/USD", name: "Gold", category: "Commodities", payoutPct: 80, feed: "metals", feedSymbol: "XAU", decimals: 2 },
-  { id: "xpd", symbol: "XPD/USD", name: "Palladium", category: "Commodities", payoutPct: 45, feed: "metals", feedSymbol: "XPD", decimals: 2 },
-  { id: "xpt", symbol: "XPT/USD", name: "Platinum", category: "Commodities", payoutPct: 45, feed: "metals", feedSymbol: "XPT", decimals: 2 },
-  { id: "wti", symbol: "WTI", name: "WTI Crude Oil", category: "Commodities", payoutPct: null, feed: "none", decimals: 2 },
-  { id: "xageur", symbol: "XAG/EUR", name: "Silver / Euro", category: "Commodities", payoutPct: null, feed: "none", decimals: 3 },
-
-  // ---- Stocks (Yahoo delayed quotes, labelled DELAYED) ----
-  ...([
-    ["AXP", "American Express", 92], ["INTC", "Intel", 92], ["JNJ", "Johnson & Johnson", 92],
-    ["PFE", "Pfizer", 92], ["TSLA", "Tesla", 92], ["AMZN", "Amazon", 92],
-    ["CSCO", "Cisco", 88], ["NFLX", "Netflix", 88], ["BA", "Boeing", 86], ["AAPL", "Apple", 84],
-  ] as const).map(([ticker, name, payoutPct]): Asset => ({
-    id: ticker.toLowerCase(), symbol: ticker, name, category: "Stocks",
-    payoutPct, feed: "yahoo-delayed", feedSymbol: ticker, decimals: 2,
-  })),
-
-  // ---- Indices (Yahoo delayed quotes, labelled DELAYED) ----
-  { id: "aus200", symbol: "AUS 200", name: "Australia 200", category: "Indices", payoutPct: 67, feed: "yahoo-delayed", feedSymbol: "^AXJO", decimals: 1 },
-  ...([
-    ["ftse100", "FTSE 100", "^FTSE"], ["cac40", "CAC 40", "^FCHI"], ["dax", "DAX", "^GDAXI"],
-    ["dow", "Dow Jones", "^DJI"], ["eurostoxx35", "Euro Stoxx 35", "^STOXX50E"],
-    ["eurostoxx50", "Euro Stoxx 50", "^STOXX50E"], ["cacf40eur", "CAC/F40EUR", "^FCHI"],
-    ["hk33", "Hong Kong 33", "^HSI"], ["nikkei", "Nikkei / JPN225", "^N225"],
-  ] as const).map(([id, name, feedSymbol]): Asset => ({
-    id, symbol: name, name, category: "Indices",
-    payoutPct: 45, feed: "yahoo-delayed", feedSymbol, decimals: 1,
-  })),
+  // Currencies +92
+  A({id:"EURUSD",name:"EUR/USD",symbol:"EUR/USD",category:"Currencies",payout:92,source:"kraken",feedSymbol:"EURUSD",icon:"€$",color:"#2b6cb0",decimals:5}),
+  A({id:"GBPUSD",name:"GBP/USD",symbol:"GBP/USD",category:"Currencies",payout:92,source:"kraken",feedSymbol:"GBPUSD",icon:"£$",color:"#553c9a",decimals:5}),
+  A({id:"USDJPY",name:"USD/JPY",symbol:"USD/JPY",category:"Currencies",payout:92,source:"truefx",feedSymbol:"USD/JPY",icon:"$¥",color:"#975a16",decimals:3}),
+  A({id:"AUDUSD",name:"AUD/USD",symbol:"AUD/USD",category:"Currencies",payout:92,source:"kraken",feedSymbol:"AUDUSD",icon:"A$",color:"#276749",decimals:5}),
+  A({id:"USDCHF",name:"USD/CHF",symbol:"USD/CHF",category:"Currencies",payout:92,source:"truefx",feedSymbol:"USD/CHF",icon:"$₣",color:"#9b2c2c",decimals:5}),
+  A({id:"EURCHF",name:"EUR/CHF",symbol:"EUR/CHF",category:"Currencies",payout:92,source:"truefx",feedSymbol:"EUR/CHF",icon:"€₣",color:"#2c5282",decimals:5}),
+  A({id:"EURJPY",name:"EUR/JPY",symbol:"EUR/JPY",category:"Currencies",payout:92,source:"truefx",feedSymbol:"EUR/JPY",icon:"€¥",color:"#6b46c1",decimals:3}),
+  A({id:"AUDCAD",name:"AUD/CAD",symbol:"AUD/CAD",category:"Currencies",payout:92,source:"yahoo",feedSymbol:"AUDCAD=X",icon:"A$",color:"#285e61",decimals:5}),
+  A({id:"AEDCNY",name:"AED/CNY",symbol:"AED/CNY",category:"Currencies",payout:92,source:"yahoo",feedSymbol:"AEDCNY=X",icon:"د¥",color:"#744210",decimals:4}),
+  A({id:"EURRUB",name:"EUR/RUB",symbol:"EUR/RUB",category:"Currencies",payout:92,source:"yahoo",feedSymbol:"EURRUB=X",icon:"€₽",color:"#702459",decimals:4}),
+  A({id:"LBPUSD",name:"LBP/USD",symbol:"LBP/USD",category:"Currencies",payout:92,source:"yahoo",feedSymbol:"LBPUSD=X",icon:"ل$",color:"#234e52",decimals:6}),
+  A({id:"QARCNY",name:"QAR/CNY",symbol:"QAR/CNY",category:"Currencies",payout:92,source:"yahoo",feedSymbol:"QARCNY=X",icon:"ر¥",color:"#63171b",decimals:4}),
+  A({id:"USDBRL",name:"USD/BRL",symbol:"USD/BRL",category:"Currencies",payout:92,source:"yahoo",feedSymbol:"USDBRL=X",icon:"$R",color:"#22543d",decimals:4}),
+  // Crypto
+  A({id:"AVAX",name:"Avalanche",symbol:"AVAX/USD",category:"Cryptocurrencies",payout:92,source:"kraken",feedSymbol:"AVAXUSD",icon:"AV",color:"#c53030",decimals:3,crypto247:true}),
+  A({id:"BTCETF",name:"Bitcoin ETF",symbol:"BTC ETF",category:"Cryptocurrencies",payout:92,source:"yahoo",feedSymbol:"IBIT",icon:"BE",color:"#b7791f",decimals:2}),
+  A({id:"TRX",name:"TRON",symbol:"TRX/USD",category:"Cryptocurrencies",payout:92,source:"kraken",feedSymbol:"TRXUSD",icon:"TR",color:"#9b2c2c",decimals:5,crypto247:true}),
+  A({id:"SOL",name:"Solana",symbol:"SOL/USD",category:"Cryptocurrencies",payout:78,source:"kraken",feedSymbol:"SOLUSD",icon:"SO",color:"#553c9a",decimals:2,crypto247:true}),
+  A({id:"DOGE",name:"Dogecoin",symbol:"DOGE/USD",category:"Cryptocurrencies",payout:75,source:"kraken",feedSymbol:"XDGUSD",icon:"DO",color:"#975a16",decimals:5,crypto247:true}),
+  A({id:"DOT",name:"Polkadot",symbol:"DOT/USD",category:"Cryptocurrencies",payout:61,source:"kraken",feedSymbol:"DOTUSD",icon:"PO",color:"#b83280",decimals:3,crypto247:true}),
+  A({id:"LINK",name:"Chainlink",symbol:"LINK/USD",category:"Cryptocurrencies",payout:57,source:"kraken",feedSymbol:"LINKUSD",icon:"LI",color:"#2b6cb0",decimals:3,crypto247:true}),
+  A({id:"BTC",name:"Bitcoin",symbol:"BTC/USD",category:"Cryptocurrencies",payout:52,source:"kraken",feedSymbol:"XBTUSD",icon:"₿",color:"#dd6b20",decimals:1,crypto247:true}),
+  A({id:"BNB",name:"BNB",symbol:"BNB/USD",category:"Cryptocurrencies",payout:49,source:"kraken",feedSymbol:"BNBUSD",icon:"BN",color:"#b7791f",decimals:2,crypto247:true}),
+  A({id:"ETH",name:"Ethereum",symbol:"ETH/USD",category:"Cryptocurrencies",payout:41,source:"kraken",feedSymbol:"ETHUSD",icon:"Ξ",color:"#4a5568",decimals:2,crypto247:true}),
+  // Commodities
+  A({id:"BRENT",name:"Brent Oil",symbol:"BRENT",category:"Commodities",payout:80,source:"yahoo",feedSymbol:"BZ=F",icon:"BR",color:"#4a2c14",decimals:2}),
+  A({id:"SILVER",name:"Silver",symbol:"XAG/USD",category:"Commodities",payout:80,source:"metals",feedSymbol:"XAG",icon:"Ag",color:"#718096",decimals:3}),
+  A({id:"GOLD",name:"Gold",symbol:"XAU/USD",category:"Commodities",payout:80,source:"metals",feedSymbol:"XAU",icon:"Au",color:"#d69e2e",decimals:2}),
+  A({id:"PALLADIUM",name:"Palladium",symbol:"XPD/USD",category:"Commodities",payout:45,source:"metals",feedSymbol:"XPD",icon:"Pd",color:"#4a5568",decimals:1}),
+  A({id:"PLATINUM",name:"Platinum",symbol:"XPT/USD",category:"Commodities",payout:45,source:"metals",feedSymbol:"XPT",icon:"Pt",color:"#5a6c7d",decimals:1}),
+  A({id:"WTI",name:"WTI Crude Oil",symbol:"WTI",category:"Commodities",payout:null,source:"none",feedSymbol:"",icon:"WT",color:"#333",decimals:2}),
+  A({id:"XAGEUR",name:"XAG/EUR",symbol:"XAG/EUR",category:"Commodities",payout:null,source:"none",feedSymbol:"",icon:"Ag€",color:"#555",decimals:3}),
+  // Stocks
+  A({id:"AXP",name:"American Express",symbol:"AXP",category:"Stocks",payout:92,source:"yahoo",feedSymbol:"AXP",icon:"AX",color:"#2b6cb0",decimals:2}),
+  A({id:"INTC",name:"Intel",symbol:"INTC",category:"Stocks",payout:92,source:"yahoo",feedSymbol:"INTC",icon:"IN",color:"#2c5282",decimals:2}),
+  A({id:"JNJ",name:"Johnson & Johnson",symbol:"JNJ",category:"Stocks",payout:92,source:"yahoo",feedSymbol:"JNJ",icon:"J&J",color:"#9b2c2c",decimals:2}),
+  A({id:"PFE",name:"Pfizer",symbol:"PFE",category:"Stocks",payout:92,source:"yahoo",feedSymbol:"PFE",icon:"PF",color:"#2b6cb0",decimals:2}),
+  A({id:"TSLA",name:"Tesla",symbol:"TSLA",category:"Stocks",payout:92,source:"yahoo",feedSymbol:"TSLA",icon:"TS",color:"#c53030",decimals:2}),
+  A({id:"AMZN",name:"Amazon",symbol:"AMZN",category:"Stocks",payout:92,source:"yahoo",feedSymbol:"AMZN",icon:"AM",color:"#b7791f",decimals:2}),
+  A({id:"CSCO",name:"Cisco",symbol:"CSCO",category:"Stocks",payout:88,source:"yahoo",feedSymbol:"CSCO",icon:"CS",color:"#285e61",decimals:2}),
+  A({id:"NFLX",name:"Netflix",symbol:"NFLX",category:"Stocks",payout:88,source:"yahoo",feedSymbol:"NFLX",icon:"NF",color:"#742a2a",decimals:2}),
+  A({id:"BA",name:"Boeing",symbol:"BA",category:"Stocks",payout:86,source:"yahoo",feedSymbol:"BA",icon:"BO",color:"#2a4365",decimals:2}),
+  A({id:"AAPL",name:"Apple",symbol:"AAPL",category:"Stocks",payout:84,source:"yahoo",feedSymbol:"AAPL",icon:"AP",color:"#1a202c",decimals:2}),
+  // Indices
+  A({id:"AUS200",name:"AUS 200",symbol:"AUS200",category:"Indices",payout:67,source:"yahoo",feedSymbol:"^AXJO",icon:"AU",color:"#276749",decimals:1}),
+  A({id:"FTSE",name:"FTSE 100",symbol:"FTSE100",category:"Indices",payout:45,source:"yahoo",feedSymbol:"^FTSE",icon:"FT",color:"#2c5282",decimals:1}),
+  A({id:"CAC",name:"CAC 40",symbol:"CAC40",category:"Indices",payout:45,source:"yahoo",feedSymbol:"^FCHI",icon:"CA",color:"#553c9a",decimals:1}),
+  A({id:"DAX",name:"DAX",symbol:"DAX",category:"Indices",payout:45,source:"yahoo",feedSymbol:"^GDAXI",icon:"DA",color:"#744210",decimals:1}),
+  A({id:"DOW",name:"Dow Jones",symbol:"DJI",category:"Indices",payout:45,source:"yahoo",feedSymbol:"^DJI",icon:"DJ",color:"#234e52",decimals:1}),
+  A({id:"ESTX35",name:"Euro Stoxx 35",symbol:"ESTX35",category:"Indices",payout:45,source:"yahoo",feedSymbol:"^STOXX50E",icon:"E35",color:"#2a4365",decimals:1}),
+  A({id:"ESTX50",name:"Euro Stoxx 50",symbol:"ESTX50",category:"Indices",payout:45,source:"yahoo",feedSymbol:"^STOXX50E",icon:"E50",color:"#2a4365",decimals:1}),
+  A({id:"HK33",name:"Hong Kong 33",symbol:"HK33",category:"Indices",payout:45,source:"yahoo",feedSymbol:"^HSI",icon:"HK",color:"#9b2c2c",decimals:1}),
+  A({id:"NIKKEI",name:"Nikkei / JPN225",symbol:"JPN225",category:"Indices",payout:45,source:"yahoo",feedSymbol:"^N225",icon:"NK",color:"#63171b",decimals:1}),
 ];
-
-export const CATEGORIES: AssetCategory[] = [
-  "Currencies", "Cryptocurrencies", "Commodities", "Stocks", "Indices",
-];
-
-export const getAsset = (id: string): Asset | undefined => ASSETS.find((a) => a.id === id);
-export const assetsByCategory = (c: AssetCategory): Asset[] => ASSETS.filter((a) => a.category === c);
-export const isTradable = (a: Asset): boolean => a.payoutPct != null && a.feed !== "none";
-
-/** Display label for the payout column: "+92%" or "⊘ N/A". */
-export const payoutLabel = (a: Asset): string =>
-  a.payoutPct == null ? "⊘ N/A" : `+${a.payoutPct}%`;
+export const CATEGORIES: Category[] = ["Currencies","Cryptocurrencies","Commodities","Stocks","Indices"];
+export const assetById = (id: string) => ASSETS.find(a => a.id === id) ?? ASSETS[0];
+export function fmtPrice(v: number | null | undefined, decimals: number): string {
+  if (v == null || !isFinite(v)) return "—";
+  return v.toLocaleString("en-US", { minimumFractionDigits: decimals, maximumFractionDigits: decimals });
+}
