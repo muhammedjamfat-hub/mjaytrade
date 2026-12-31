@@ -67,9 +67,15 @@ export default function Chart({ candles, price, decimals, indicators, settings, 
       if (has("vwap")) overlays.push({ s: vwap(candles), color: "#b794f4", dash: [6, 3] });
 
       let min = Math.min(...view.map(c => c.l)), max = Math.max(...view.map(c => c.h));
-      overlays.forEach(o => o.s.slice(offset).forEach(v => { if (v != null && isFinite(v)) { min = Math.min(min, v); max = Math.max(max, v); } }));
+      // Scale to price action: indicators far outside the candle range must not
+      // squash the candles into half the chart (they simply draw off-plot).
+      const range = max - min || max * 0.001;
+      const loBound = min - range * 0.35, hiBound = max + range * 0.35;
+      overlays.forEach(o => o.s.slice(offset).forEach(v => {
+        if (v != null && isFinite(v) && v >= loBound && v <= hiBound) { min = Math.min(min, v); max = Math.max(max, v); }
+      }));
       if (price != null) { min = Math.min(min, price); max = Math.max(max, price); }
-      const pad = (max - min) * 0.08 || max * 0.001;
+      const pad = (max - min) * 0.12 || max * 0.001;
       min -= pad; max += pad;
       const x = (i: number) => (i + 0.5) * (plotW / view.length);
       const y = (v: number) => plotH - ((v - min) / (max - min)) * plotH;
