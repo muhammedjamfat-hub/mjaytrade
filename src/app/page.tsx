@@ -228,7 +228,7 @@ export default function Home() {
   }
 
   return (
-    <div className="fixed inset-0 flex overflow-hidden text-white" style={{ background: gold ? "#141003" : "#060d1a" }}>
+    <div className="fixed inset-0 flex overflow-hidden text-white" style={{ background: gold ? "#141003" : "#081426" }}>
       {/* DESKTOP SIDEBAR */}
       <aside className="z-30 hidden w-60 shrink-0 flex-col border-r border-white/10 bg-[#081426] px-4 py-5 lg:flex">
         <div className="mb-1 flex items-center gap-2">
@@ -254,16 +254,14 @@ export default function Home() {
       </aside>
       <div className="flex min-w-0 flex-1 flex-col">
       {/* TOP BAR */}
-      <header className="z-20 flex items-center gap-2 px-3 pt-3 pb-2"
+      <header className="z-20 flex items-center gap-2.5 px-3 pt-3 pb-1.5"
         style={{ background: gold ? "linear-gradient(90deg,#3a2c05,#6b5310,#3a2c05)" : "linear-gradient(180deg,rgba(10,22,40,.95),rgba(10,22,40,.75))" }}>
         <button aria-label="Profile" onClick={() => setScreen("profile")} className="relative shrink-0">
           <span className="flex h-10 w-10 items-center justify-center rounded-full text-sm font-black text-white"
             style={{ background: "linear-gradient(135deg,#1db954,#0e7a3d)", boxShadow: "0 0 0 2px #1db954" }}>MJ</span>
           <span className="absolute -bottom-0.5 -right-0.5 h-3 w-3 rounded-full border-2 border-[#0a1628] bg-[#1db954]" />
         </button>
-        <button aria-label="Bonuses" onClick={() => { setPanel("Bonuses"); setSheet("panel"); }}
-          className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-white/10 text-amber-300"><Icon name="gift" /></button>
-        <button onClick={() => setSheet("accounts")} className="min-w-0 flex-1 rounded-full bg-black/35 px-4 py-1.5 text-left">
+        <button onClick={() => setSheet("accounts")} className="min-w-0 flex-1 rounded-2xl bg-white/[0.06] px-4 py-2 text-left ring-1 ring-white/[0.06]">
           <span className="block truncate text-[11px] leading-tight text-slate-300">{account.name} ▾</span>
           <span className={`block truncate text-base font-bold leading-tight ${gold ? "text-amber-300" : "text-white"}`}>
             {gold ? `G ${balance.toLocaleString("en-US", { minimumFractionDigits: 2 })}` : money(balance)}
@@ -300,45 +298,16 @@ export default function Home() {
           ƒx
           <span className="absolute -right-1 -top-1 flex h-4 min-w-4 items-center justify-center rounded-full bg-emerald-500 px-0.5 text-[10px] font-bold text-white">{state.indicators.length}</span>
         </button>
-        <div className="ml-auto text-right">
-          <div className="text-[11px] font-semibold text-slate-300">UTC+1 {clock}</div>
-          <div className="text-[10px]">
-            <span className={`rounded px-1.5 py-0.5 font-black ${quote?.status === "LIVE" ? "bg-emerald-500/20 text-emerald-400" : quote?.status === "DELAYED" ? "bg-amber-500/20 text-amber-400" : "bg-red-500/20 text-red-400"}`}>
-              {quote?.status ?? "…"}
-            </span>{" "}
-            <span className="text-slate-400">{quote?.source ?? ""}{age != null ? ` · ${age}s ago` : ""}</span>
-          </div>
-        </div>
-      </div>
-
-      {screen === "trade" && (
-        <div className="z-20 flex items-center gap-1.5 overflow-x-auto px-3 pb-1 no-scrollbar">
-          {[assetId, ...state.favorites.filter(f => f !== assetId)].slice(0, 6).map(id => {
-            const a = assetById(id);
-            return (
-              <button key={id} onClick={() => setAssetId(id)}
-                className={`flex shrink-0 items-center gap-1.5 rounded-full px-2.5 py-1 text-xs font-bold ${id === assetId ? "bg-emerald-500/20 text-emerald-300 ring-1 ring-emerald-500/50" : "bg-white/5 text-slate-300"}`}>
-                <span className="flex h-5 w-5 items-center justify-center rounded-full text-[8px] font-black text-white" style={{ background: a.color }}>{a.icon}</span>
-                {a.name} <span className="text-emerald-400">+{a.payout ?? "—"}%</span>
-              </button>
-            );
-          })}
-          <span className="mx-1 h-4 w-px shrink-0 bg-white/15" />
+        <div className="ml-auto flex items-center gap-1">
           {[1, 5, 15].map(m => (
             <button key={m} onClick={() => setTf(m)}
-              className={`shrink-0 rounded-full px-2.5 py-1 text-xs font-bold ${tf === m ? "bg-white text-black" : "bg-white/5 text-slate-300"}`}>{m}m</button>
+              className={`rounded-lg px-2 py-1.5 text-xs font-bold ${tf === m ? "bg-white text-black" : "bg-white/[0.06] text-slate-300"}`}>{m}m</button>
           ))}
-          {signal && signal.direction !== "NEUTRAL" && (
-            <span className="ml-auto flex shrink-0 items-center gap-1.5 text-[10px] font-bold">
-              <span className="text-emerald-400">BUY {signal.direction === "BUY" ? signal.agreement : 100 - signal.agreement}%</span>
-              <span className="flex h-1.5 w-16 overflow-hidden rounded-full bg-red-500/70">
-                <span className="h-full bg-emerald-500" style={{ width: `${signal.direction === "BUY" ? signal.agreement : 100 - signal.agreement}%` }} />
-              </span>
-              <span className="text-red-400">SELL {signal.direction === "SELL" ? signal.agreement : 100 - signal.agreement}%</span>
-            </span>
-          )}
+          <span className={`ml-1 flex items-center gap-1 rounded-lg px-2 py-1.5 text-[10px] font-black ${quote?.status === "LIVE" ? "bg-emerald-500/15 text-emerald-400" : quote?.status === "DELAYED" ? "bg-amber-500/15 text-amber-400" : "bg-red-500/15 text-red-400"}`}>
+            <span className="h-1.5 w-1.5 rounded-full bg-current" />{quote?.status ?? "…"}
+          </span>
         </div>
-      )}
+      </div>
 
       {screen !== "trade" && (
         <main className="relative z-0 min-h-0 flex-1 overflow-y-auto px-4 py-4">
@@ -373,7 +342,7 @@ export default function Home() {
 
       {/* CHART */}
       {screen === "trade" && (<>
-      <main className="relative z-0 min-h-[34dvh] flex-1">
+      <main className="relative z-0 min-h-[36dvh] flex-1">
         <Chart candles={aggregate(quote?.candles ?? [], tf)} price={quote?.price ?? null} decimals={asset.decimals}
           indicators={state.indicators} settings={state.indicatorSettings} gold={gold} chartType={chartType}
           openTrades={openTrades.filter(t => t.assetId === assetId)} />
@@ -389,7 +358,8 @@ export default function Home() {
       </main>
 
       {/* TRADE CARD */}
-      <section className={`z-20 mx-2 mb-1 rounded-2xl p-3 lg:mx-auto lg:mb-3 lg:w-[600px] ${gold ? "bg-gradient-to-b from-[#2a2006] to-[#171204] ring-1 ring-amber-500/40" : "bg-[#0d1b30] ring-1 ring-white/10"}`}>
+      <section className={`z-20 rounded-t-[22px] px-4 pb-3 pt-2.5 shadow-[0_-12px_32px_rgba(0,0,0,.45)] lg:mx-auto lg:mb-3 lg:w-[600px] lg:rounded-[22px] ${gold ? "bg-gradient-to-b from-[#2a2006] to-[#171204] ring-1 ring-amber-500/40" : "bg-[#0c1a30] ring-1 ring-white/[0.07]"}`}>
+        <div className="mx-auto mb-2 h-1 w-10 rounded-full bg-white/15 lg:hidden" />
         <div className="mb-2 flex gap-1 text-xs font-bold">
           {([["classic", "Trade"], ["pending", `Pending${pending.length ? ` (${pending.length})` : ""}`], ["express", "Express"]] as const).map(([t, label]) => (
             <button key={t} onClick={() => setTradeTab(t)}
@@ -403,17 +373,17 @@ export default function Home() {
         <div className="flex gap-2">
           <label className="flex-1"><span className="text-[11px] text-slate-400">Time</span>
             <select value={expiry} onChange={e => setExpiry(+e.target.value)}
-              className="w-full rounded-xl bg-black/40 px-3 py-2.5 text-base font-bold text-white">
+              className="w-full rounded-xl bg-white/[0.06] px-3 py-3 text-base font-bold text-white ring-1 ring-white/[0.06] outline-none">
               {EXPIRIES.map(sec => <option key={sec} value={sec}>{fmtExpiry(sec)}</option>)}
             </select></label>
           <label className="flex-1"><span className="text-[11px] text-slate-400">Amount ({gold ? "G" : "$"})</span>
             <input inputMode="decimal" value={amount} onChange={e => setAmount(e.target.value.replace(/[^0-9.]/g, ""))}
-              className="w-full rounded-xl bg-black/40 px-3 py-2.5 text-base font-bold text-white" /></label>
+              className="w-full rounded-xl bg-white/[0.06] px-3 py-3 text-base font-bold text-white ring-1 ring-white/[0.06] outline-none" /></label>
           {tradeTab === "pending" && (
             <label className="flex-1"><span className="text-[11px] text-slate-400">Trigger price</span>
               <input inputMode="decimal" value={trigger} onChange={e => setTrigger(e.target.value.replace(/[^0-9.]/g, ""))}
                 placeholder={quote?.price != null ? fmtPrice(quote.price, asset.decimals) : ""}
-                className="w-full rounded-xl bg-black/40 px-3 py-2.5 text-base font-bold text-white" /></label>
+                className="w-full rounded-xl bg-white/[0.06] px-3 py-3 text-base font-bold text-white ring-1 ring-white/[0.06] outline-none" /></label>
           )}
         </div>
         <div className="mt-1.5 flex flex-wrap items-center gap-1.5">
@@ -433,13 +403,13 @@ export default function Home() {
         <div className="mt-2 flex gap-2">
           <button disabled={!canTrade && tradeTab === "classic"}
             onClick={() => tradeTab === "pending" ? addPending("BUY") : tradeTab === "express" ? express("BUY") : openTrade("BUY")}
-            className={`flex-1 rounded-xl py-3.5 text-lg font-black text-white disabled:opacity-40 ${highlight === "BUY" ? "ring-4 ring-emerald-300" : ""}`}
+            className={`flex-1 rounded-2xl py-4 text-lg font-black text-white transition active:scale-[0.98] disabled:opacity-40 ${highlight === "BUY" ? "ring-4 ring-emerald-300" : ""}`}
             style={{ background: "linear-gradient(180deg,#22c55e,#15803d)" }}>
             BUY {payout != null ? <span className="text-sm font-bold opacity-90">+{payout}%</span> : ""}
           </button>
           <button disabled={!canTrade && tradeTab === "classic"}
             onClick={() => tradeTab === "pending" ? addPending("SELL") : tradeTab === "express" ? express("SELL") : openTrade("SELL")}
-            className={`flex-1 rounded-xl py-3.5 text-lg font-black text-white disabled:opacity-40 ${highlight === "SELL" ? "ring-4 ring-red-300" : ""}`}
+            className={`flex-1 rounded-2xl py-4 text-lg font-black text-white transition active:scale-[0.98] disabled:opacity-40 ${highlight === "SELL" ? "ring-4 ring-red-300" : ""}`}
             style={{ background: "linear-gradient(180deg,#ef4444,#b91c1c)" }}>
             SELL {payout != null ? <span className="text-sm font-bold opacity-90">+{payout}%</span> : ""}
           </button>
@@ -456,7 +426,7 @@ export default function Home() {
       </section>
 
         {openTrades.length > 0 && (
-          <section className="z-20 mx-2 mb-1 rounded-2xl bg-[#0d1b30] px-3 py-2 ring-1 ring-white/10 lg:mx-auto lg:w-[600px]">
+          <section className="z-20 bg-[#0c1a30] px-4 py-1.5 lg:mx-auto lg:w-[600px]">
             {openTrades.slice(0, 2).map(t => {
               const left = Math.max(0, Math.ceil((t.expiresAt - now) / 1000));
               const cur = t.assetId === assetId ? quote?.price ?? null : null;
@@ -483,7 +453,7 @@ export default function Home() {
       </>)}
 
       {/* BOTTOM NAV */}
-      <nav className="z-20 flex items-end justify-around px-1 pb-3 pt-1 lg:hidden" style={{ background: "rgba(8,17,32,.96)" }}>
+      <nav className="z-20 flex items-end justify-around border-t border-white/[0.06] bg-[#081426] px-1 pb-3 pt-1.5 lg:hidden">
         <NavBtn icon="trade" label="Trade" active={screen === "trade"} onClick={() => setScreen("trade")} />
         <NavBtn icon="markets" label="Markets" active={screen === "markets"} onClick={() => setScreen("markets")} />
         <NavBtn icon="trades" label="Trades" active={screen === "history"} onClick={() => setScreen("history")} badge={openTrades.length || undefined} />
