@@ -9,12 +9,12 @@ import type { Trade } from "@/lib/trades";
 
 interface Props {
   candles: Candle[]; price: number | null; decimals: number;
-  indicators: string[]; settings: Record<string, number>;
+  indicators: string[]; settings: Record<string, number>; chartType?: string;
   gold: boolean; openTrades: Trade[];
 }
 const OSC = ["rsi", "macd", "stochastic", "ao", "adx"];
 
-export default function Chart({ candles, price, decimals, indicators, settings, gold, openTrades }: Props) {
+export default function Chart({ candles, price, decimals, indicators, settings, gold, openTrades, chartType = "candles" }: Props) {
   const ref = useRef<HTMLCanvasElement>(null);
   const wrapRef = useRef<HTMLDivElement>(null);
 
@@ -38,7 +38,16 @@ export default function Chart({ candles, price, decimals, indicators, settings, 
       const oscId = OSC.find(o => indicators.includes(o));
       const oscH = oscId ? Math.round(H * 0.20) : 0;
       const plotW = W - axisW, plotH = H - timeH - oscH;
-      const view = candles.slice(-48);
+      let view = candles.slice(-48);
+      if (chartType === "heikin") {
+        const ha: typeof view = [];
+        view.forEach((cd, i) => {
+          const close = (cd.o + cd.h + cd.l + cd.c) / 4;
+          const open = i === 0 ? (cd.o + cd.c) / 2 : (ha[i - 1].o + ha[i - 1].c) / 2;
+          ha.push({ t: cd.t, o: open, c: close, h: Math.max(cd.h, open, close), l: Math.min(cd.l, open, close) });
+        });
+        view = ha;
+      }
       const offset = candles.length - view.length;
       if (!view.length) {
         ctx.fillStyle = "#8aa0b8"; ctx.font = "14px system-ui"; ctx.textAlign = "center";
@@ -101,13 +110,34 @@ export default function Chart({ candles, price, decimals, indicators, settings, 
       overlays.forEach(o => drawLine(o.s, o.color, o.width, o.dash));
       // candles
       const cw = Math.max(3, (plotW / view.length) * 0.66);
-      view.forEach((c, i) => {
+      if (chartType === "line" || chartType === "area") {
+        const grad = ctx.createLinearGradient(0, 0, 0, plotH);
+        grad.addColorStop(0, gold ? "rgba(212,175,55,0.35)" : "rgba(34,197,94,0.35)");
+        grad.addColorStop(1, "rgba(0,0,0,0)");
+        if (chartType === "area") {
+          ctx.beginPath();
+          view.forEach((c, i) => { if (i === 0) ctx.moveTo(x(i), y(c.c)); else ctx.lineTo(x(i), y(c.c)); });
+          ctx.lineTo(x(view.length - 1), plotH); ctx.lineTo(x(0), plotH); ctx.closePath();
+          ctx.fillStyle = grad; ctx.fill();
+        }
+        ctx.beginPath();
+        view.forEach((c, i) => { if (i === 0) ctx.moveTo(x(i), y(c.c)); else ctx.lineTo(x(i), y(c.c)); });
+        ctx.strokeStyle = gold ? "#d4af37" : "#22c55e"; ctx.lineWidth = 2; ctx.stroke();
+        const last = view[view.length - 1];
+        ctx.beginPath(); ctx.arc(x(view.length - 1), y(last.c), 3.5, 0, Math.PI * 2);
+        ctx.fillStyle = gold ? "#d4af37" : "#22c55e"; ctx.fill();
+      } else view.forEach((c, i) => {
         const up = c.c >= c.o;
         const col = gold && i === view.length - 1 ? "#f0c850" : up ? "#1db954" : "#e63b4e";
-        ctx.strokeStyle = col; ctx.fillStyle = col; ctx.lineWidth = 1;
+        ctx.strokeStyle = col; ctx.fillStyle = col; ctx.lineWidth = chartType === "bars" ? 2 : 1;
         ctx.beginPath(); ctx.moveTo(x(i), y(c.h)); ctx.lineTo(x(i), y(c.l)); ctx.stroke();
-        const top = y(Math.max(c.o, c.c)), bot = y(Math.min(c.o, c.c));
-        ctx.fillRect(x(i) - cw / 2, top, cw, Math.max(1.5, bot - top));
+        if (chartType === "bars") {
+          ctx.beginPath(); ctx.moveTo(x(i) - cw / 2, y(c.o)); ctx.lineTo(x(i), y(c.o)); ctx.stroke();
+          ctx.beginPath(); ctx.moveTo(x(i), y(c.c)); ctx.lineTo(x(i) + cw / 2, y(c.c)); ctx.stroke();
+        } else {
+          const top = y(Math.max(c.o, c.c)), bot = y(Math.min(c.o, c.c));
+          ctx.fillRect(x(i) - cw / 2, top, cw, Math.max(1.5, bot - top));
+        }
       });
       // fractals
       if (has("fractals")) {
@@ -197,7 +227,7 @@ export default function Chart({ candles, price, decimals, indicators, settings, 
     const ro = new ResizeObserver(draw);
     ro.observe(wrap);
     return () => ro.disconnect();
-  }, [candles, price, decimals, indicators, settings, gold, openTrades]);
+  }, [candles, price, decimals, indicators, settings, gold, openTrades, chartType]);
 
   return <div ref={wrapRef} className="absolute inset-0"><canvas ref={ref} /></div>;
 }

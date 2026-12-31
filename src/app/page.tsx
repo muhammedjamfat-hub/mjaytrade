@@ -24,6 +24,8 @@ const ICON_PATHS: Record<string, string> = {
   gear: "M12 15a3 3 0 100-6 3 3 0 000 6zM19 12a7 7 0 00-.1-1.2l2-1.5-2-3.4-2.3 1a7 7 0 00-2-1.2L14.2 3h-4l-.4 2.7a7 7 0 00-2 1.2l-2.3-1-2 3.4 2 1.5A7 7 0 005 12c0 .4 0 .8.1 1.2l-2 1.5 2 3.4 2.3-1a7 7 0 002 1.2l.4 2.7h4l.4-2.7a7 7 0 002-1.2l2.3 1 2-3.4-2-1.5c.1-.4.1-.8.1-1.2z",
   calendar: "M5 5h14v15H5zM5 10h14M9 3v4M15 3v4",
   shield: "M12 3l7 3v6c0 4.5-3 7.5-7 9-4-1.5-7-4.5-7-9V6zM9 12l2 2 4-4",
+  bell: "M6 16v-5a6 6 0 0112 0v5l1.5 3h-15zM10 21a2 2 0 004 0",
+  help: "M12 21a9 9 0 100-18 9 9 0 000 18zM9.5 9.5A2.5 2.5 0 1112 12v1M12 17h.01",
 };
 function Icon({ name, size = 20 }: { name: string; size?: number }) {
   return (
@@ -51,7 +53,7 @@ const INDICATORS: { id: string; name: string; cat: string; desc: string }[] = [
 ];
 const EXPIRIES = [5, 15, 30, 60, 120, 300, 900];
 const fmtExpiry = (s: number) => s < 60 ? `${s}s` : `${s / 60}m`;
-type Sheet = null | "assets" | "accounts" | "indicators" | "more" | "modes" | "topup" | "goldtopup" | "deposit" | "trades" | "insights" | "social" | "panel" | "safe" | "market" | "chartmenu";
+type Sheet = null | "notifications" | "help" | "assets" | "accounts" | "indicators" | "more" | "modes" | "topup" | "goldtopup" | "deposit" | "trades" | "insights" | "social" | "panel" | "safe" | "market" | "chartmenu";
 interface Pending { id: string; assetId: string; direction: Direction; amount: number; trigger: number; accountId: string }
 
 export default function Home() {
@@ -70,6 +72,10 @@ export default function Home() {
   const [highlight, setHighlight] = useState<Direction | null>(null);
   const [pending, setPending] = useState<Pending[]>([]);
   const [tf, setTf] = useState(1);
+  const [chartType, setChartType] = useState("candles");
+  const [user, setUser] = useState<{ name: string; email: string } | null>(null);
+  const [authChecked, setAuthChecked] = useState(false);
+  const [settings, setSettings] = useState({ sound: true, oneClick: true, notifications: true });
   const [screen, setScreen] = useState<"trade" | "markets" | "history" | "wallet" | "profile" | "insights">("trade");
   const [tradeTab, setTradeTab] = useState<"classic" | "pending" | "express">("classic");
   const [trigger, setTrigger] = useState("");
@@ -84,6 +90,9 @@ export default function Home() {
       s.items = [...s.items, { id: uid(), name: "Daily activity token", value: 25, icon: "◈" }];
     }
     setState(s); setHydrated(true);
+    try { setUser(JSON.parse(localStorage.getItem("mjaytrade-user") || "null")); } catch { /* ignore */ }
+    try { setSettings({ sound: true, oneClick: true, notifications: true, ...JSON.parse(localStorage.getItem("mjaytrade-settings") || "{}") }); } catch { /* ignore */ }
+    setAuthChecked(true);
     try { setPending(JSON.parse(localStorage.getItem("mjaytrade-v2-pending") || "[]")); } catch { /* ignore */ }
   }, []);
   useEffect(() => { if (hydrated) saveState(state); }, [state, hydrated]);
@@ -206,6 +215,13 @@ export default function Home() {
     setToast(`Pending ${dir} ${asset.name} at ${fmtPrice(trig, asset.decimals)}`);
   };
 
+  if (authChecked && !user) {
+    return <AuthScreen onEnter={(u: { name: string; email: string }) => {
+      setUser(u);
+      try { localStorage.setItem("mjaytrade-user", JSON.stringify(u)); } catch { /* ignore */ }
+    }} />;
+  }
+
   return (
     <div className="fixed inset-0 flex overflow-hidden text-white" style={{ background: gold ? "#141003" : "#060d1a" }}>
       {/* DESKTOP SIDEBAR */}
@@ -247,6 +263,11 @@ export default function Home() {
           <span className={`block truncate text-base font-bold leading-tight ${gold ? "text-amber-300" : "text-white"}`}>
             {gold ? `G ${balance.toLocaleString("en-US", { minimumFractionDigits: 2 })}` : money(balance)}
           </span>
+        </button>
+        <button aria-label="Notifications" onClick={() => setSheet("notifications")}
+          className="relative flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-white/10 text-slate-200">
+          <Icon name="bell" />
+          {openTrades.length > 0 && <span className="absolute right-1 top-1 h-2.5 w-2.5 rounded-full bg-red-500" />}
         </button>
         <button aria-label="Wallet" onClick={() => setScreen("wallet")}
           className="flex h-10 w-11 shrink-0 items-center justify-center rounded-xl text-lg text-white"
@@ -335,7 +356,9 @@ export default function Home() {
                 <button onClick={() => setScreen("insights")} className="rounded-2xl bg-white/5 p-3 text-left font-bold"><span className="mb-1 flex text-emerald-400"><Icon name="insights" /></span>Insights<span className="block text-xs font-normal text-slate-400">Live indicator signals</span></button>
                 <button onClick={() => setSheet("social")} className="rounded-2xl bg-white/5 p-3 text-left font-bold"><span className="mb-1 flex text-emerald-400"><Icon name="users" /></span>Social Trading<span className="block text-xs font-normal text-slate-400">Copy top traders</span></button>
               </div>
-              <MoreSheet state={state} stats={stats} todayStats={todayStats}
+              <MoreSheet state={state} stats={stats} todayStats={todayStats} user={user} settings={settings}
+                onSettings={(next: any) => { setSettings(next); try { localStorage.setItem("mjaytrade-settings", JSON.stringify(next)); } catch { /* ignore */ } }}
+                onLogout={() => { setUser(null); try { localStorage.removeItem("mjaytrade-user"); } catch { /* ignore */ } }}
                 onPanel={(p: string) => { setPanel(p); setSheet("panel"); }}
                 onSheet={(sh: string) => sh === "deposit" ? setScreen("wallet") : setSheet(sh as Sheet)} />
             </>}
@@ -347,7 +370,7 @@ export default function Home() {
       {screen === "trade" && (<>
       <main className="relative z-0 min-h-0 flex-1">
         <Chart candles={aggregate(quote?.candles ?? [], tf)} price={quote?.price ?? null} decimals={asset.decimals}
-          indicators={state.indicators} settings={state.indicatorSettings} gold={gold}
+          indicators={state.indicators} settings={state.indicatorSettings} gold={gold} chartType={chartType}
           openTrades={openTrades.filter(t => t.assetId === assetId)} />
         {(mode === "Pro" || mode === "AI Trader") && signal && (
           <div className="absolute left-2 top-2 z-10 max-w-[78%] rounded-xl bg-black/55 px-3 py-2 text-xs backdrop-blur">
@@ -404,9 +427,13 @@ export default function Home() {
           {[5, 10, 25, 50, 100].map(v => (
             <button key={v} onClick={() => setAmount(String(v))} className="rounded-full bg-white/10 px-2.5 py-0.5 text-xs font-bold">{gold ? "G" : "$"}{v}</button>
           ))}
+          {[1, 2, 5].map(pct => (
+            <button key={pct} onClick={() => setAmount(String(Math.max(1, Math.round(balance * pct / 100))))}
+              className="rounded-full bg-white/5 px-2 py-0.5 text-[11px] font-bold text-slate-300">{pct}%</button>
+          ))}
           <span className="ml-auto text-xs text-slate-300">
-            Potential profit: <b className="text-emerald-400">+{gold ? "G" : "$"}{payout != null ? potentialProfit(amtNum, payout).toFixed(2) : "—"}</b>
-            {payout != null ? ` (+${payout}%)` : ""}
+            Profit: <b className="text-emerald-400">+{gold ? "G" : "$"}{payout != null ? potentialProfit(amtNum, payout).toFixed(2) : "—"}</b>
+            {payout != null ? ` · Return ${gold ? "G" : "$"}${(amtNum + potentialProfit(amtNum, payout)).toFixed(2)}` : ""}
           </span>
         </div>
         {tradeTab === "express" && <p className="mt-1 text-[11px] text-slate-400">Express splits your amount across {asset.name} + your next favourite (or Bitcoin), same direction.</p>}
@@ -510,9 +537,22 @@ export default function Home() {
             {sheet === "chartmenu" && (
               <div>
                 <SheetTitle>Chart</SheetTitle>
-                <p className="text-sm text-slate-300">1-minute real candles from {quote?.source ?? "feed"} · {quote?.candles.length ?? 0} candles loaded · status {quote?.status ?? "—"}.</p>
-                <button className="mt-3 w-full rounded-xl bg-white/10 py-3 font-bold" onClick={() => setSheet("indicators")}>Manage indicators ({state.indicators.length} on)</button>
-                <button className="mt-2 w-full rounded-xl bg-white/10 py-3 font-bold" onClick={() => setSheet("assets")}>Change asset</button>
+                <p className="mb-2 text-xs font-black uppercase text-slate-400">Chart type</p>
+                <div className="mb-4 grid grid-cols-5 gap-1.5">
+                  {([["candles", "Candles"], ["line", "Line"], ["area", "Area"], ["bars", "Bars"], ["heikin", "Heikin"]] as const).map(([id, label]) => (
+                    <button key={id} onClick={() => setChartType(id)}
+                      className={`rounded-xl py-2.5 text-xs font-bold ${chartType === id ? "bg-emerald-600 text-white" : "bg-white/10"}`}>{label}</button>
+                  ))}
+                </div>
+                <p className="mb-2 text-xs font-black uppercase text-slate-400">Timeframe</p>
+                <div className="mb-4 flex gap-1.5">
+                  {[1, 5, 15].map(m => (
+                    <button key={m} onClick={() => setTf(m)}
+                      className={`flex-1 rounded-xl py-2.5 text-sm font-bold ${tf === m ? "bg-emerald-600 text-white" : "bg-white/10"}`}>{m} minute{m > 1 ? "s" : ""}</button>
+                  ))}
+                </div>
+                <button className="w-full rounded-xl bg-white/10 py-3 font-bold" onClick={() => setSheet("indicators")}>Indicators ({state.indicators.length} on)</button>
+                <button className="mt-2 w-full rounded-xl bg-white/10 py-3 font-bold" onClick={() => { setSheet(null); setScreen("markets"); }}>Change asset</button>
               </div>
             )}
             {sheet === "trades" && <TradesSheet state={state} pending={pending} setPending={setPending} now={now}
@@ -530,7 +570,9 @@ export default function Home() {
                 <button className="mt-3 w-full rounded-xl bg-emerald-600 py-3 font-bold" onClick={() => setSheet("insights")}>Open Insights</button>
               </div>
             )}
-            {sheet === "more" && <MoreSheet state={state} stats={stats} todayStats={todayStats}
+            {sheet === "more" && <MoreSheet state={state} stats={stats} todayStats={todayStats} user={user} settings={settings}
+              onSettings={(next: any) => { setSettings(next); try { localStorage.setItem("mjaytrade-settings", JSON.stringify(next)); } catch { /* ignore */ } }}
+              onLogout={() => { setUser(null); setSheet(null); try { localStorage.removeItem("mjaytrade-user"); } catch { /* ignore */ } }}
               onPanel={(p: string) => { setPanel(p); setSheet("panel"); }}
               onSheet={(s: string) => setSheet(s as Sheet)} />}
             {sheet === "panel" && <Panel name={panel} state={state} stats={stats} todayStats={todayStats}
@@ -542,6 +584,25 @@ export default function Home() {
             {sheet === "market" && <Market state={state} setState={setState} onToast={setToast} />}
             {sheet === "safe" && <Safe state={state} setState={setState} onToast={setToast} />}
             {sheet === "deposit" && <DepositPlan />}
+            {sheet === "notifications" && (
+              <div>
+                <SheetTitle>Notifications</SheetTitle>
+                {state.trades.slice(0, 8).map(t => (
+                  <div key={t.id} className="flex gap-3 border-b border-white/5 py-3 text-sm">
+                    <span className={`mt-0.5 flex h-8 w-8 shrink-0 items-center justify-center rounded-full ${t.result === "win" ? "bg-emerald-500/20 text-emerald-400" : t.result === "loss" ? "bg-red-500/20 text-red-400" : "bg-white/10 text-slate-300"}`}>
+                      <Icon name="trades" size={16} />
+                    </span>
+                    <span className="flex-1">
+                      <b>{t.result === "open" ? "Trade opened" : t.result === "win" ? "Trade won" : t.result === "loss" ? "Trade lost" : "Trade closed"}</b>
+                      <span className="block text-xs text-slate-400">{t.direction} {t.assetName} · {accountById(t.accountId).currency}{t.amount} · entry {t.entry}{t.exit != null ? ` → exit ${t.exit}` : ""}</span>
+                    </span>
+                    <span className="text-[11px] text-slate-500">{new Date(t.openedAt).toLocaleTimeString("en-GB", { hour: "2-digit", minute: "2-digit" })}</span>
+                  </div>
+                ))}
+                {!state.trades.length && <p className="py-6 text-center text-sm text-slate-400">No notifications yet. Trade results will appear here.</p>}
+              </div>
+            )}
+            {sheet === "help" && <HelpSheet />}
           </div>
         </div>
       )}
@@ -572,6 +633,7 @@ function Row({ label, value, onClick }: { label: string; value?: string; onClick
 }
 
 function AssetPicker({ state, setState, current, onPick }: { state: AppState; setState: any; current: string; onPick: (id: string) => void }) {
+  const [prices, setPrices] = useState<Record<string, { price: number; change: number }>>({});
   const [cat, setCat] = useState<Category>("Currencies");
   const [q, setQ] = useState("");
   const [favOnly, setFavOnly] = useState(false);
@@ -579,6 +641,23 @@ function AssetPicker({ state, setState, current, onPick }: { state: AppState; se
   let list = ASSETS.filter(a => a.category === cat && a.name.toLowerCase().includes(q.toLowerCase()));
   if (favOnly) list = list.filter(a => state.favorites.includes(a.id));
   if (sortRevenue) list = [...list].sort((a, b) => (b.payout ?? -1) - (a.payout ?? -1));
+  useEffect(() => {
+    let alive = true;
+    const ids = ASSETS.filter(a => a.category === cat).slice(0, 8).map(a => a.id);
+    (async () => {
+      for (const id of ids) {
+        try {
+          const r = await fetch(`/api/prices?asset=${id}`, { cache: "no-store" });
+          const q = await r.json();
+          if (alive && q?.price != null && q.candles?.length > 10) {
+            const first = q.candles[0].c;
+            setPrices(prev => ({ ...prev, [id]: { price: q.price, change: ((q.price - first) / first) * 100 } }));
+          }
+        } catch { /* ignore */ }
+      }
+    })();
+    return () => { alive = false; };
+  }, [cat]);
   const toggleFav = (id: string) => setState((s: AppState) => ({
     ...s, favorites: s.favorites.includes(id) ? s.favorites.filter(f => f !== id) : [...s.favorites, id],
   }));
@@ -613,6 +692,14 @@ function AssetPicker({ state, setState, current, onPick }: { state: AppState; se
                   <span className="block text-sm font-bold">{a.name}</span>
                   <span className="block text-[11px] text-slate-400">{a.symbol} · {a.source === "yahoo" ? "delayed" : a.source}</span>
                 </span>
+                {prices[a.id] && (
+                  <span className="text-right">
+                    <span className="block text-sm font-bold tabular-nums">{fmtPrice(prices[a.id].price, a.decimals)}</span>
+                    <span className={`block text-[11px] font-bold ${prices[a.id].change >= 0 ? "text-emerald-400" : "text-red-400"}`}>
+                      {prices[a.id].change >= 0 ? "+" : ""}{prices[a.id].change.toFixed(2)}%
+                    </span>
+                  </span>
+                )}
                 {dis ? <span className="text-xs font-bold text-amber-400">disabled</span>
                   : pay != null ? <span className="text-sm font-black text-emerald-400">+{pay}%</span>
                   : <span className="text-sm font-bold text-slate-500">⊘ N/A</span>}
@@ -842,7 +929,7 @@ function Insights({ fetchQuote, copies, onCopy }: any) {
   );
 }
 
-function MoreSheet({ state, stats, todayStats, onPanel, onSheet }: any) {
+function MoreSheet({ state, stats, todayStats, onPanel, onSheet, user, settings, onSettings, onLogout }: any) {
   const rows: [string, string][] = [
     ["Trading", ""], ["Finance", ""], ["Profile", ""], ["Market", ""], ["Activities", ""],
     ["Chat", ""], ["Help", ""], ["Settings", ""], ["Language", "English"], ["Support", ""], ["Logout", ""],
@@ -852,7 +939,7 @@ function MoreSheet({ state, stats, todayStats, onPanel, onSheet }: any) {
       <div className="mb-3 flex items-center gap-3">
         <span className="flex h-14 w-14 items-center justify-center rounded-full text-lg font-black text-white" style={{ background: "linear-gradient(135deg,#1db954,#0e7a3d)" }}>MJ</span>
         <span className="flex-1">
-          <b className="block">Muhammed · MJAYTRADE</b>
+          <b className="block">{user?.name ?? "Trader"}</b><span className="block text-[11px] text-slate-400">{user?.email ?? ""}</span>
           <span className="text-xs text-emerald-400">● Beginner</span>
         </span>
       </div>
@@ -870,9 +957,23 @@ function MoreSheet({ state, stats, todayStats, onPanel, onSheet }: any) {
       </div>
       <Row label="Gold Top-Up / Gems / Market" onClick={() => onSheet("goldtopup")} />
       <Row label="Deposit" onClick={() => onSheet("deposit")} />
-      {rows.map(([label, value]) => (
+      {rows.filter(([label]) => label !== "Logout" && label !== "Help").map(([label, value]) => (
         <Row key={label} label={label} value={value} onClick={() => label === "Market" ? onSheet("market") : label === "Finance" ? onSheet("deposit") : onPanel(label)} />
       ))}
+      <div className="mt-4 rounded-2xl bg-white/5 p-3">
+        <b className="mb-2 block text-sm">Settings</b>
+        {([["sound", "Trade sounds"], ["oneClick", "One-click trading"], ["notifications", "Notifications"]] as const).map(([k, label]) => (
+          <div key={k} className="flex items-center justify-between py-2 text-sm">
+            <span>{label}</span>
+            <button aria-label={label} onClick={() => onSettings({ ...settings, [k]: !settings[k] })}
+              className={`h-7 w-12 rounded-full p-1 transition ${settings[k] ? "bg-emerald-500" : "bg-white/15"}`}>
+              <span className={`block h-5 w-5 rounded-full bg-white transition ${settings[k] ? "translate-x-5" : ""}`} />
+            </button>
+          </div>
+        ))}
+      </div>
+      <Row label="Help centre" onClick={() => onSheet("help")} />
+      <button onClick={onLogout} className="mt-3 w-full rounded-xl bg-red-500/15 py-3 font-black text-red-400">Log out</button>
     </div>
   );
 }
@@ -1111,7 +1212,7 @@ function DepositPlan() {
 }
 
 function WalletScreen({ state, accountId, onAccounts, onGoldTopUp, onDemo }: any) {
-  const [tab, setTab] = useState<"deposit" | "withdraw">("deposit");
+  const [tab, setTab] = useState<"deposit" | "withdraw" | "transactions">("deposit");
   const [wAmt, setWAmt] = useState("");
   const [wMsg, setWMsg] = useState("");
   const real = state.balances.real ?? 0;
@@ -1133,12 +1234,28 @@ function WalletScreen({ state, accountId, onAccounts, onGoldTopUp, onDemo }: any
         </button>
       </div>
       <div className="mb-4 flex gap-1 rounded-full bg-white/5 p-1">
-        {([["deposit", "Deposit"], ["withdraw", "Withdrawal"]] as const).map(([t, label]) => (
+        {([["deposit", "Deposit"], ["withdraw", "Withdrawal"], ["transactions", "Transactions"]] as const).map(([t, label]) => (
           <button key={t} onClick={() => setTab(t)}
             className={`flex-1 rounded-full py-2.5 text-sm font-black ${tab === t ? "bg-emerald-600 text-white" : "text-slate-300"}`}>{label}</button>
         ))}
       </div>
-      {tab === "deposit" ? <DepositPlan /> : (
+      {tab === "transactions" ? (
+        <div>
+          {state.trades.slice(0, 20).map((t: Trade) => (
+            <div key={t.id} className="flex items-center gap-3 border-b border-white/5 py-2.5 text-sm">
+              <span className={`flex h-9 w-9 items-center justify-center rounded-full ${t.result === "win" ? "bg-emerald-500/20 text-emerald-400" : t.result === "loss" ? "bg-red-500/20 text-red-400" : "bg-white/10 text-slate-300"}`}>
+                <Icon name="trades" size={17} />
+              </span>
+              <span className="flex-1"><b>{t.direction} {t.assetName}</b>
+                <span className="block text-[11px] text-slate-400">{new Date(t.openedAt).toLocaleString("en-GB", { day: "2-digit", month: "short", hour: "2-digit", minute: "2-digit" })} · {accountById(t.accountId).name}</span></span>
+              <b className={t.result === "win" ? "text-emerald-400" : t.result === "loss" ? "text-red-400" : "text-slate-300"}>
+                {t.result === "open" ? `-${accountById(t.accountId).currency}${t.amount}` : t.result === "win" ? `+${accountById(t.accountId).currency}${(t.amount + t.profit).toFixed(2)}` : t.result === "tie" ? `+${accountById(t.accountId).currency}${t.amount}` : `${accountById(t.accountId).currency}0`}
+              </b>
+            </div>
+          ))}
+          {!state.trades.length && <p className="py-6 text-center text-sm text-slate-400">No transactions yet.</p>}
+        </div>
+      ) : tab === "deposit" ? <DepositPlan /> : (
         <div>
           <p className="mb-3 text-sm text-slate-400">Withdraw to your bank account. Minimum withdrawal $10.</p>
           <p className="mb-2 text-sm text-slate-400">Amount (USD)</p>
@@ -1170,4 +1287,96 @@ function aggregate(candles: { t: number; o: number; h: number; l: number; c: num
     out.push({ t: chunk[0].t, o: chunk[0].o, h: Math.max(...chunk.map(c => c.h)), l: Math.min(...chunk.map(c => c.l)), c: chunk[chunk.length - 1].c });
   }
   return out;
+}
+
+function AuthScreen({ onEnter }: { onEnter: (u: { name: string; email: string }) => void }) {
+  const [tab, setTab] = useState<"register" | "login">("register");
+  const [name, setName] = useState("");
+  const [email, setEmail] = useState("");
+  const [password, setPassword] = useState("");
+  const [err, setErr] = useState("");
+  const submit = () => {
+    if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email)) { setErr("Enter a valid email address."); return; }
+    if (password.length < 6) { setErr("Password must be at least 6 characters."); return; }
+    onEnter({ name: name.trim() || email.split("@")[0], email });
+  };
+  return (
+    <div className="fixed inset-0 overflow-y-auto text-white" style={{ background: "radial-gradient(1000px 600px at 80% -10%, rgba(34,197,94,.25), transparent), linear-gradient(180deg,#0a1a30,#050c17)" }}>
+      <div className="mx-auto flex min-h-full w-full max-w-6xl flex-col px-5 py-6 lg:flex-row lg:items-center lg:gap-16">
+        <div className="flex-1 py-8">
+          <div className="mb-8 flex items-center gap-2">
+            <span className="flex h-11 w-11 items-center justify-center rounded-xl text-xl font-black" style={{ background: "linear-gradient(135deg,#22c55e,#0e7a3d)" }}>M</span>
+            <span className="text-2xl font-black tracking-tight">MJAY<span className="text-emerald-400">TRADE</span></span>
+          </div>
+          <h1 className="max-w-lg text-4xl font-black leading-tight lg:text-5xl">Trade currencies, crypto, gold and stocks. <span className="text-emerald-400">Up to 92% payout.</span></h1>
+          <p className="mt-4 max-w-md text-slate-300">Start with a free $10,000 demo account. Live market prices, professional charts and indicators, deposits from $10.</p>
+          <div className="mt-8 grid max-w-md grid-cols-3 gap-3 text-center">
+            {[["92%", "Max payout"], ["$10", "Min deposit"], ["$1", "Min trade"]].map(([v, k]) => (
+              <div key={k} className="rounded-2xl bg-white/5 p-3 ring-1 ring-white/10"><b className="block text-xl text-emerald-400">{v}</b><span className="text-[11px] text-slate-400">{k}</span></div>
+            ))}
+          </div>
+          <div className="mt-6 space-y-2 text-sm text-slate-300">
+            {["Live prices on 50+ assets", "14 professional indicators", "Bank transfer, card, USSD and crypto deposits"].map(x => (
+              <p key={x} className="flex items-center gap-2"><span className="flex h-5 w-5 items-center justify-center rounded-full bg-emerald-500/20 text-emerald-400"><Icon name="shield" size={13} /></span>{x}</p>
+            ))}
+          </div>
+        </div>
+        <div className="w-full max-w-md shrink-0 rounded-3xl bg-[#0c1a2e] p-6 ring-1 ring-white/10">
+          <div className="mb-5 flex gap-1 rounded-full bg-white/5 p-1">
+            {([["register", "Sign up"], ["login", "Log in"]] as const).map(([t, label]) => (
+              <button key={t} onClick={() => setTab(t)}
+                className={`flex-1 rounded-full py-2.5 text-sm font-black ${tab === t ? "bg-emerald-600 text-white" : "text-slate-300"}`}>{label}</button>
+            ))}
+          </div>
+          {tab === "register" && (
+            <label className="mb-3 block"><span className="mb-1 block text-xs font-bold text-slate-400">Full name</span>
+              <input value={name} onChange={e => setName(e.target.value)} placeholder="Your name"
+                className="w-full rounded-xl bg-black/40 px-3 py-3 text-white outline-none ring-1 ring-white/10 focus:ring-emerald-500" /></label>
+          )}
+          <label className="mb-3 block"><span className="mb-1 block text-xs font-bold text-slate-400">Email</span>
+            <input value={email} onChange={e => setEmail(e.target.value)} placeholder="you@email.com" type="email"
+              className="w-full rounded-xl bg-black/40 px-3 py-3 text-white outline-none ring-1 ring-white/10 focus:ring-emerald-500" /></label>
+          <label className="mb-3 block"><span className="mb-1 block text-xs font-bold text-slate-400">Password</span>
+            <input value={password} onChange={e => setPassword(e.target.value)} placeholder="Minimum 6 characters" type="password"
+              className="w-full rounded-xl bg-black/40 px-3 py-3 text-white outline-none ring-1 ring-white/10 focus:ring-emerald-500" /></label>
+          {err && <p className="mb-3 text-sm text-red-400">{err}</p>}
+          <button onClick={submit} className="w-full rounded-xl bg-emerald-600 py-3.5 text-lg font-black text-white">
+            {tab === "register" ? "Create free account" : "Log in"}
+          </button>
+          <button onClick={() => onEnter({ name: "Guest Trader", email: "demo@mjaytrade" })}
+            className="mt-2 w-full rounded-xl bg-white/10 py-3.5 font-black">Try free demo — $10,000</button>
+          <p className="mt-4 text-center text-[11px] leading-relaxed text-slate-500">
+            Trading involves risk. You can lose your invested capital. Demo trading uses virtual funds.
+          </p>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+function HelpSheet() {
+  const faqs: [string, string][] = [
+    ["How does trading work?", "Choose an asset, set the time and amount, then press BUY if you expect the price to rise or SELL if you expect it to fall. If you are right at expiry, you receive your stake plus the payout percentage."],
+    ["What is the minimum deposit?", "Minimum deposit is $10. Minimum trade is $1."],
+    ["How do withdrawals work?", "Withdrawals go to your bank account or crypto wallet from the Wallet screen. Minimum withdrawal is $10."],
+    ["What is the demo account?", "A free $10,000 virtual account on live prices. Top it up anytime from Wallet."],
+    ["Why is an asset unavailable?", "Markets close on weekends and outside exchange hours. Crypto trades 24/7."],
+  ];
+  const [open, setOpen] = useState(0);
+  return (
+    <div>
+      <SheetTitle>Help centre</SheetTitle>
+      {faqs.map(([q, a], i) => (
+        <div key={q} className="border-b border-white/5">
+          <button onClick={() => setOpen(open === i ? -1 : i)} className="flex w-full items-center justify-between py-3 text-left text-sm font-bold">
+            {q}<span className="text-slate-400">{open === i ? "−" : "+"}</span>
+          </button>
+          {open === i && <p className="pb-3 text-sm leading-relaxed text-slate-300">{a}</p>}
+        </div>
+      ))}
+      <p className="mt-4 rounded-xl bg-white/5 p-3 text-xs leading-relaxed text-slate-400">
+        Risk warning: fixed-time trading carries a high level of risk and may not be suitable for all investors. Never trade money you cannot afford to lose.
+      </p>
+    </div>
+  );
 }
