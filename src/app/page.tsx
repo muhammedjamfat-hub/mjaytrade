@@ -7,6 +7,32 @@ import { computeSignal, type Signal } from "@/lib/signals";
 import { potentialProfit, settleTrade, tradeStats, uid, type Direction, type Trade } from "@/lib/trades";
 import { ACCOUNTS, accountById, defaultState, loadState, money, saveState, type AppState } from "@/lib/store";
 
+const ICON_PATHS: Record<string, string> = {
+  trade: "M3 17l5-6 4 3 6-8M14 6h4v4M3 21h18",
+  markets: "M4 4h7v7H4zM13 4h7v7h-7zM4 13h7v7H4zM13 13h7v7h-7z",
+  trades: "M7 4v13M7 4L4 7M7 4l3 3M17 20V7M17 20l3-3M17 20l-3-3",
+  insights: "M4 19V10M9 19V5M14 19v-8M19 19V8",
+  wallet: "M3 7a2 2 0 012-2h13a1 1 0 011 1v2M3 7v10a2 2 0 002 2h15a1 1 0 001-1v-8a1 1 0 00-1-1H5a2 2 0 01-2-2zM16 14h.01",
+  profile: "M12 12a4 4 0 100-8 4 4 0 000 8zM4 21c1-4 4-6 8-6s7 2 8 6",
+  gift: "M4 11h16v9H4zM12 11v9M4 7h16v4H4zM12 7a3 3 0 113-3c0 2-3 3-3 3zM12 7a3 3 0 10-3-3c0 2 3 3 3 3z",
+  users: "M9 11a3.5 3.5 0 100-7 3.5 3.5 0 000 7zM2 20c.8-3.4 3.4-5 7-5s6.2 1.6 7 5M16 4.5a3.5 3.5 0 010 6.5M17.5 15.3c2.3.5 3.9 2 4.5 4.7",
+  card: "M3 6h18v12H3zM3 10h18M7 15h4",
+  bank: "M3 9l9-6 9 6M5 9v9M10 9v9M15 9v9M20 9v9M3 21h18M3 18h18",
+  phone: "M7 3h10v18H7zM11 18h2",
+  lock: "M6 11h12v10H6zM9 11V8a3 3 0 016 0v3M12 15v2",
+  coin: "M12 21a9 9 0 100-18 9 9 0 000 18zM12 7v10M15 9.5c-.6-1-1.7-1.5-3-1.5-1.7 0-3 .9-3 2s1 1.8 3 2.2 3 1 3 2.1-1.3 2-3 2c-1.3 0-2.4-.6-3-1.6",
+  gear: "M12 15a3 3 0 100-6 3 3 0 000 6zM19 12a7 7 0 00-.1-1.2l2-1.5-2-3.4-2.3 1a7 7 0 00-2-1.2L14.2 3h-4l-.4 2.7a7 7 0 00-2 1.2l-2.3-1-2 3.4 2 1.5A7 7 0 005 12c0 .4 0 .8.1 1.2l-2 1.5 2 3.4 2.3-1a7 7 0 002 1.2l.4 2.7h4l.4-2.7a7 7 0 002-1.2l2.3 1 2-3.4-2-1.5c.1-.4.1-.8.1-1.2z",
+  calendar: "M5 5h14v15H5zM5 10h14M9 3v4M15 3v4",
+  shield: "M12 3l7 3v6c0 4.5-3 7.5-7 9-4-1.5-7-4.5-7-9V6zM9 12l2 2 4-4",
+};
+function Icon({ name, size = 20 }: { name: string; size?: number }) {
+  return (
+    <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+      <path d={ICON_PATHS[name] ?? ICON_PATHS.trade} />
+    </svg>
+  );
+}
+
 const INDICATORS: { id: string; name: string; cat: string; desc: string }[] = [
   { id: "alligator", name: "Alligator 13·8·5", cat: "Trend", desc: "Jaw / Teeth / Lips" },
   { id: "ma", name: "Moving Average", cat: "Trend", desc: "SMA overlay" },
@@ -43,6 +69,7 @@ export default function Home() {
   const [toast, setToast] = useState("");
   const [highlight, setHighlight] = useState<Direction | null>(null);
   const [pending, setPending] = useState<Pending[]>([]);
+  const [tf, setTf] = useState(1);
   const [screen, setScreen] = useState<"trade" | "markets" | "history" | "wallet" | "profile" | "insights">("trade");
   const [tradeTab, setTradeTab] = useState<"classic" | "pending" | "express">("classic");
   const [trigger, setTrigger] = useState("");
@@ -189,10 +216,10 @@ export default function Home() {
         </div>
         <p className="mb-6 pl-1 text-[11px] text-slate-400">Trade. Win. Withdraw.</p>
         <nav className="space-y-1">
-          {([["trade", "📈", "Trade"], ["markets", "🌍", "Markets"], ["history", "⇅", "Trades"], ["insights", "💡", "Insights"], ["wallet", "👛", "Wallet"], ["profile", "👤", "Profile"]] as const).map(([id, icon, label]) => (
+          {([["trade", "trade", "Trade"], ["markets", "markets", "Markets"], ["history", "trades", "Trades"], ["insights", "insights", "Insights"], ["wallet", "wallet", "Wallet"], ["profile", "profile", "Profile"]] as const).map(([id, icon, label]) => (
             <button key={id} onClick={() => setScreen(id)}
               className={`flex w-full items-center gap-3 rounded-xl px-3 py-2.5 text-left text-sm font-bold ${screen === id ? "bg-emerald-500/15 text-emerald-300 ring-1 ring-emerald-500/40" : "text-slate-300 hover:bg-white/5"}`}>
-              <span>{icon}</span>{label}
+              <Icon name={icon} size={19} />{label}
               {id === "history" && openTrades.length > 0 && <span className="ml-auto rounded-full bg-red-500 px-1.5 text-[10px] font-black text-white">{openTrades.length}</span>}
             </button>
           ))}
@@ -214,7 +241,7 @@ export default function Home() {
           <span className="absolute -bottom-0.5 -right-0.5 h-3 w-3 rounded-full border-2 border-[#0a1628] bg-[#1db954]" />
         </button>
         <button aria-label="Bonuses" onClick={() => { setPanel("Bonuses"); setSheet("panel"); }}
-          className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-white/10 text-lg">🎁</button>
+          className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-white/10 text-amber-300"><Icon name="gift" /></button>
         <button onClick={() => setSheet("accounts")} className="min-w-0 flex-1 rounded-full bg-black/35 px-4 py-1.5 text-left">
           <span className="block truncate text-[11px] leading-tight text-slate-300">{account.name} ▾</span>
           <span className={`block truncate text-base font-bold leading-tight ${gold ? "text-amber-300" : "text-white"}`}>
@@ -224,7 +251,7 @@ export default function Home() {
         <button aria-label="Wallet" onClick={() => setScreen("wallet")}
           className="flex h-10 w-11 shrink-0 items-center justify-center rounded-xl text-lg text-white"
           style={{ background: gold ? "linear-gradient(135deg,#d4af37,#9a7b1c)" : "linear-gradient(135deg,#22c55e,#15803d)" }}>
-          {gold ? "🪙" : "👛"}
+          <Icon name={gold ? "coin" : "wallet"} />
         </button>
       </header>
 
@@ -242,7 +269,7 @@ export default function Home() {
           <span className="text-xs font-bold text-emerald-400">{payout != null ? `+${payout}%` : "⊘ N/A"}</span>
           <span className="text-slate-400">▾</span>
         </button>
-        <button aria-label="Chart menu" onClick={() => setSheet("chartmenu")} className="rounded-full bg-white/10 px-2.5 py-1.5 text-sm">📈</button>
+        <button aria-label="Chart menu" onClick={() => setSheet("chartmenu")} className="rounded-full bg-white/10 px-2.5 py-1.5 text-sm"><Icon name="trade" size={17} /></button>
         <button aria-label="Indicators" onClick={() => setSheet("indicators")} className="relative rounded-full bg-white/10 px-2.5 py-1.5 text-sm">
           ƒx
           <span className="absolute -right-1 -top-1 flex h-4 min-w-4 items-center justify-center rounded-full bg-emerald-500 px-0.5 text-[10px] font-bold text-white">{state.indicators.length}</span>
@@ -257,6 +284,35 @@ export default function Home() {
           </div>
         </div>
       </div>
+
+      {screen === "trade" && (
+        <div className="z-20 flex items-center gap-1.5 overflow-x-auto px-3 pb-1 no-scrollbar">
+          {[assetId, ...state.favorites.filter(f => f !== assetId)].slice(0, 6).map(id => {
+            const a = assetById(id);
+            return (
+              <button key={id} onClick={() => setAssetId(id)}
+                className={`flex shrink-0 items-center gap-1.5 rounded-full px-2.5 py-1 text-xs font-bold ${id === assetId ? "bg-emerald-500/20 text-emerald-300 ring-1 ring-emerald-500/50" : "bg-white/5 text-slate-300"}`}>
+                <span className="flex h-5 w-5 items-center justify-center rounded-full text-[8px] font-black text-white" style={{ background: a.color }}>{a.icon}</span>
+                {a.name} <span className="text-emerald-400">+{a.payout ?? "—"}%</span>
+              </button>
+            );
+          })}
+          <span className="mx-1 h-4 w-px shrink-0 bg-white/15" />
+          {[1, 5, 15].map(m => (
+            <button key={m} onClick={() => setTf(m)}
+              className={`shrink-0 rounded-full px-2.5 py-1 text-xs font-bold ${tf === m ? "bg-white text-black" : "bg-white/5 text-slate-300"}`}>{m}m</button>
+          ))}
+          {signal && signal.direction !== "NEUTRAL" && (
+            <span className="ml-auto flex shrink-0 items-center gap-1.5 text-[10px] font-bold">
+              <span className="text-emerald-400">BUY {signal.direction === "BUY" ? signal.agreement : 100 - signal.agreement}%</span>
+              <span className="flex h-1.5 w-16 overflow-hidden rounded-full bg-red-500/70">
+                <span className="h-full bg-emerald-500" style={{ width: `${signal.direction === "BUY" ? signal.agreement : 100 - signal.agreement}%` }} />
+              </span>
+              <span className="text-red-400">SELL {signal.direction === "SELL" ? signal.agreement : 100 - signal.agreement}%</span>
+            </span>
+          )}
+        </div>
+      )}
 
       {screen !== "trade" && (
         <main className="relative z-0 min-h-0 flex-1 overflow-y-auto px-4 py-4">
@@ -276,8 +332,8 @@ export default function Home() {
               onDemo={() => { setState(s => credit(s, "demo", 1000)); setAccountId("demo"); setToast("Demo topped up +$1,000."); }} />}
             {screen === "profile" && <>
               <div className="mb-2 grid grid-cols-2 gap-2">
-                <button onClick={() => setScreen("insights")} className="rounded-2xl bg-white/5 p-3 text-left font-bold">💡 Insights<span className="block text-xs font-normal text-slate-400">Live indicator signals</span></button>
-                <button onClick={() => setSheet("social")} className="rounded-2xl bg-white/5 p-3 text-left font-bold">👥 Social Trading<span className="block text-xs font-normal text-slate-400">Copy top traders</span></button>
+                <button onClick={() => setScreen("insights")} className="rounded-2xl bg-white/5 p-3 text-left font-bold"><span className="mb-1 flex text-emerald-400"><Icon name="insights" /></span>Insights<span className="block text-xs font-normal text-slate-400">Live indicator signals</span></button>
+                <button onClick={() => setSheet("social")} className="rounded-2xl bg-white/5 p-3 text-left font-bold"><span className="mb-1 flex text-emerald-400"><Icon name="users" /></span>Social Trading<span className="block text-xs font-normal text-slate-400">Copy top traders</span></button>
               </div>
               <MoreSheet state={state} stats={stats} todayStats={todayStats}
                 onPanel={(p: string) => { setPanel(p); setSheet("panel"); }}
@@ -290,7 +346,7 @@ export default function Home() {
       {/* CHART */}
       {screen === "trade" && (<>
       <main className="relative z-0 min-h-0 flex-1">
-        <Chart candles={quote?.candles ?? []} price={quote?.price ?? null} decimals={asset.decimals}
+        <Chart candles={aggregate(quote?.candles ?? [], tf)} price={quote?.price ?? null} decimals={asset.decimals}
           indicators={state.indicators} settings={state.indicatorSettings} gold={gold}
           openTrades={openTrades.filter(t => t.assetId === assetId)} />
         {(mode === "Pro" || mode === "AI Trader") && signal && (
@@ -379,15 +435,49 @@ export default function Home() {
         )}
       </section>
 
+        {openTrades.length > 0 && (
+          <section className="z-20 mx-2 mb-2 max-h-44 overflow-y-auto rounded-2xl bg-[#0d1b30] p-3 ring-1 ring-white/10 lg:mx-auto lg:w-[600px]">
+            <div className="mb-2 flex items-center justify-between">
+              <b className="text-xs uppercase tracking-wide text-slate-300">Open trades ({openTrades.length})</b>
+              <button onClick={() => setScreen("history")} className="text-xs font-bold text-emerald-400">View all</button>
+            </div>
+            {openTrades.map(t => {
+              const left = Math.max(0, Math.ceil((t.expiresAt - now) / 1000));
+              const total = Math.max(1, Math.round((t.expiresAt - t.openedAt) / 1000));
+              const cur = t.assetId === assetId ? quote?.price ?? null : null;
+              const winning = cur == null ? null : t.direction === "BUY" ? cur > t.entry : cur < t.entry;
+              const dec = assetById(t.assetId).decimals;
+              return (
+                <div key={t.id} className="mb-2 rounded-xl bg-white/5 p-2.5 last:mb-0">
+                  <div className="flex items-center gap-2 text-sm">
+                    <span className={`rounded px-1.5 py-0.5 text-[11px] font-black text-white ${t.direction === "BUY" ? "bg-emerald-600" : "bg-red-600"}`}>{t.direction}</span>
+                    <b>{t.assetName}</b>
+                    <span className="text-slate-300">{accountById(t.accountId).currency}{t.amount} · +{t.payout}%</span>
+                    <span className="ml-auto font-black tabular-nums">{Math.floor(left / 60)}:{String(left % 60).padStart(2, "0")}</span>
+                  </div>
+                  <div className="mt-1 flex items-center gap-2 text-[11px] text-slate-400">
+                    <span>Entry {fmtPrice(t.entry, dec)}</span>
+                    {cur != null && <span>· Now {fmtPrice(cur, dec)}</span>}
+                    <span>· Payout {accountById(t.accountId).currency}{(t.amount + potentialProfit(t.amount, t.payout)).toFixed(2)}</span>
+                    {winning != null && <b className={winning ? "text-emerald-400" : "text-red-400"}>{winning ? "WINNING" : "LOSING"}</b>}
+                  </div>
+                  <div className="mt-1.5 h-1 overflow-hidden rounded-full bg-white/10">
+                    <div className={`h-full ${winning === false ? "bg-red-500" : "bg-emerald-500"}`} style={{ width: `${Math.min(100, ((total - left) / total) * 100)}%` }} />
+                  </div>
+                </div>
+              );
+            })}
+          </section>
+        )}
       </>)}
 
       {/* BOTTOM NAV */}
       <nav className="z-20 flex items-end justify-around px-1 pb-3 pt-1 lg:hidden" style={{ background: "rgba(8,17,32,.96)" }}>
-        <NavBtn icon="📈" label="Trade" active={screen === "trade"} onClick={() => setScreen("trade")} />
-        <NavBtn icon="🌍" label="Markets" active={screen === "markets"} onClick={() => setScreen("markets")} />
-        <NavBtn icon="⇅" label="Trades" active={screen === "history"} onClick={() => setScreen("history")} badge={openTrades.length || undefined} />
-        <NavBtn icon="👛" label="Wallet" active={screen === "wallet"} onClick={() => setScreen("wallet")} />
-        <NavBtn icon="👤" label="Profile" active={screen === "profile"} onClick={() => setScreen("profile")} />
+        <NavBtn icon="trade" label="Trade" active={screen === "trade"} onClick={() => setScreen("trade")} />
+        <NavBtn icon="markets" label="Markets" active={screen === "markets"} onClick={() => setScreen("markets")} />
+        <NavBtn icon="trades" label="Trades" active={screen === "history"} onClick={() => setScreen("history")} badge={openTrades.length || undefined} />
+        <NavBtn icon="wallet" label="Wallet" active={screen === "wallet"} onClick={() => setScreen("wallet")} />
+        <NavBtn icon="profile" label="Profile" active={screen === "profile"} onClick={() => setScreen("profile")} />
       </nav>
 
       {toast && <div className="fixed left-1/2 top-16 z-50 w-[92%] max-w-md -translate-x-1/2 rounded-xl bg-black/85 px-4 py-2.5 text-center text-sm font-semibold ring-1 ring-white/20">{toast}</div>}
@@ -463,7 +553,7 @@ export default function Home() {
 function NavBtn({ icon, label, onClick, badge, active }: { icon: string; label: string; onClick: () => void; badge?: number; active?: boolean }) {
   return (
     <button onClick={onClick} className={`relative flex w-16 flex-col items-center gap-0.5 ${active ? "text-emerald-400" : "text-slate-300"}`}>
-      <span className="text-xl leading-none">{icon}</span>
+      <Icon name={icon} size={22} />
       <span className="text-[11px] font-semibold">{label}</span>
       {badge ? <span className="absolute right-2 top-0 flex h-4 min-w-4 items-center justify-center rounded-full bg-red-500 px-0.5 text-[10px] font-bold text-white">{badge}</span> : null}
     </button>
@@ -507,7 +597,7 @@ function AssetPicker({ state, setState, current, onPick }: { state: AppState; se
         <button onClick={() => setFavOnly(f => !f)} className={`rounded-xl px-3 py-2.5 text-sm ${favOnly ? "bg-orange-500 text-white" : "bg-white/10"}`}>★</button>
         <button onClick={() => setSortRevenue(s => !s)} className={`rounded-xl px-3 py-2.5 text-xs font-bold ${sortRevenue ? "bg-emerald-600 text-white" : "bg-white/10"}`}>Revenue</button>
         <button title="Market calendar" className="rounded-xl bg-white/10 px-3 py-2.5 text-sm"
-          onClick={() => alert("Market hours (UTC): Forex & gold closed Fri 22:00 – Sun 22:00. Crypto trades 24/7. Stocks/indices follow exchange hours; delayed quotes are labelled DELAYED.")}>📅</button>
+          onClick={() => alert("Market hours (UTC): Forex & gold closed Fri 22:00 – Sun 22:00. Crypto trades 24/7. Stocks/indices follow exchange hours; delayed quotes are labelled DELAYED.")}><Icon name="calendar" size={17} /></button>
       </div>
       <div>
         {list.map(a => {
@@ -546,7 +636,7 @@ function Accounts({ state, current, onPick, onGoldTopUp, onSafe, onDeposit }: an
       <div key={id} className={`mb-2 flex items-center gap-3 rounded-2xl p-3 ${current === id ? "ring-2 ring-emerald-400" : ""}`}
         style={{ background: isGold ? "linear-gradient(120deg,#4a3808,#8a6d1f)" : "rgba(255,255,255,.06)" }}>
         <button onClick={() => onPick(id)} className="flex-1 text-left">
-          <span className="block text-sm font-black">{isGold ? "🪙 " : ""}{a.name}</span>
+          <span className="block text-sm font-black">{a.name}</span>
           <span className="block text-lg font-bold">{isGold ? `G ${bal.toLocaleString("en-US", { minimumFractionDigits: 2 })}` : money(bal)}</span>
           
           {isGold && <span className="block text-[11px] text-amber-200">92% payout on every trade</span>}
@@ -565,7 +655,7 @@ function Accounts({ state, current, onPick, onGoldTopUp, onSafe, onDeposit }: an
       </button>
       {showForex && <>{card("mt5real")}{card("mt5demo")}{card("mt4real")}{card("mt4demo")}{card("sharesreal")}{card("sharesdemo")}</>}
       <div className="mt-2 flex items-center gap-3 rounded-2xl bg-white/5 p-3">
-        <span className="flex-1"><b>🔐 My Safe</b>
+        <span className="flex-1"><b className="flex items-center gap-1.5"><Icon name="shield" size={16} /> My Safe</b>
           <span className="block text-xs text-slate-400">{money(state.safeDemo)} demo · G {state.safeGold.toFixed(2)} gold stored</span></span>
         <button onClick={onSafe} className="rounded-xl bg-emerald-600 px-4 py-2 font-bold">Open</button>
       </div>
@@ -619,7 +709,12 @@ function IndicatorManager({ state, setState }: { state: AppState; setState: any 
 }
 
 function TradesSheet({ state, pending, setPending, now, onReset }: any) {
+  const [tab, setTab] = useState<"open" | "history">("open");
   const stats = tradeStats(state.trades);
+  const open = state.trades.filter((t: Trade) => t.result === "open");
+  const closed = state.trades.filter((t: Trade) => t.result !== "open");
+  const shown = tab === "open" ? open : closed;
+  const fmtT = (ms: number) => new Date(ms).toLocaleString("en-GB", { day: "2-digit", month: "short", hour: "2-digit", minute: "2-digit", second: "2-digit" });
   return (
     <div>
       <SheetTitle>Trades</SheetTitle>
@@ -628,32 +723,57 @@ function TradesSheet({ state, pending, setPending, now, onReset }: any) {
           <div key={k as string} className="rounded-xl bg-white/5 py-2"><b className="block text-base">{v}</b>{k}</div>
         ))}
       </div>
-      {pending.length > 0 && <>
-        <div className="mb-1 text-xs font-black uppercase text-slate-400">Pending</div>
+      <div className="mb-3 flex gap-1 rounded-full bg-white/5 p-1">
+        {([["open", `Open (${open.length})`], ["history", `History (${closed.length})`]] as const).map(([t, label]) => (
+          <button key={t} onClick={() => setTab(t)}
+            className={`flex-1 rounded-full py-2 text-sm font-black ${tab === t ? "bg-emerald-600 text-white" : "text-slate-300"}`}>{label}</button>
+        ))}
+      </div>
+      {pending.length > 0 && tab === "open" && <>
+        <div className="mb-1 text-xs font-black uppercase text-slate-400">Pending orders</div>
         {pending.map((p: Pending) => (
-          <div key={p.id} className="flex items-center gap-2 border-b border-white/5 py-2 text-sm">
-            <span className={p.direction === "BUY" ? "font-black text-emerald-400" : "font-black text-red-400"}>{p.direction}</span>
-            <span className="flex-1">{assetById(p.assetId).name} · {p.amount} @ {p.trigger}</span>
-            <button className="text-red-400" onClick={() => setPending((prev: Pending[]) => prev.filter(x => x.id !== p.id))}>Cancel</button>
+          <div key={p.id} className="mb-2 flex items-center gap-2 rounded-xl bg-white/5 p-3 text-sm">
+            <span className={`rounded px-1.5 py-0.5 text-[11px] font-black text-white ${p.direction === "BUY" ? "bg-emerald-600" : "bg-red-600"}`}>{p.direction}</span>
+            <span className="flex-1"><b>{assetById(p.assetId).name}</b>
+              <span className="block text-[11px] text-slate-400">Amount {p.amount} · Trigger {p.trigger}</span></span>
+            <button className="font-bold text-red-400" onClick={() => setPending((prev: Pending[]) => prev.filter(x => x.id !== p.id))}>Cancel</button>
           </div>
         ))}
       </>}
-      <div className="mb-1 mt-3 text-xs font-black uppercase text-slate-400">History</div>
-      {state.trades.slice(0, 40).map((t: Trade) => (
-        <div key={t.id} className="flex items-center gap-2 border-b border-white/5 py-2 text-sm">
-          <span className={t.direction === "BUY" ? "font-black text-emerald-400" : "font-black text-red-400"}>{t.direction}</span>
-          <span className="flex-1">
-            {t.assetName} · {accountById(t.accountId).currency}{t.amount}
-            <span className="block text-[11px] text-slate-400">
-              entry {t.entry} {t.exit != null ? `→ exit ${t.exit}` : `· ${Math.max(0, Math.ceil((t.expiresAt - now) / 1000))}s left`}
-            </span>
-          </span>
-          <b className={t.result === "win" ? "text-emerald-400" : t.result === "loss" ? "text-red-400" : "text-slate-300"}>
-            {t.result === "open" ? "OPEN" : t.result === "win" ? `+${t.profit}` : t.result === "tie" ? "TIE" : t.result === "cancelled" ? "REFUNDED" : `${t.profit}`}
-          </b>
-        </div>
-      ))}
-      {!state.trades.length && <p className="py-4 text-center text-sm text-slate-400">No trades yet — place your first BUY or SELL.</p>}
+      {shown.slice(0, 50).map((t: Trade) => {
+        const dec = assetById(t.assetId).decimals;
+        const cur = accountById(t.accountId).currency;
+        const left = Math.max(0, Math.ceil((t.expiresAt - now) / 1000));
+        return (
+          <div key={t.id} className="mb-2 rounded-2xl bg-white/5 p-3">
+            <div className="flex items-center gap-2">
+              <span className={`rounded px-1.5 py-0.5 text-[11px] font-black text-white ${t.direction === "BUY" ? "bg-emerald-600" : "bg-red-600"}`}>{t.direction}</span>
+              <b className="text-sm">{t.assetName}</b>
+              <span className="text-[11px] uppercase text-slate-400">{t.kind}</span>
+              <b className={`ml-auto ${t.result === "win" ? "text-emerald-400" : t.result === "loss" ? "text-red-400" : "text-slate-200"}`}>
+                {t.result === "open" ? `${Math.floor(left / 60)}:${String(left % 60).padStart(2, "0")} left`
+                  : t.result === "win" ? `+${cur}${t.profit.toFixed(2)}`
+                  : t.result === "tie" ? "Tie · refunded"
+                  : t.result === "cancelled" ? "Refunded" : `-${cur}${Math.abs(t.profit).toFixed(2)}`}
+              </b>
+            </div>
+            <div className="mt-2 grid grid-cols-3 gap-x-3 gap-y-1.5 text-[11px]">
+              {[["Amount", `${cur}${t.amount.toFixed(2)}`], ["Payout", `+${t.payout}%`],
+                ["Potential return", `${cur}${(t.amount + potentialProfit(t.amount, t.payout)).toFixed(2)}`],
+                ["Entry price", fmtPrice(t.entry, dec)],
+                ["Exit price", t.exit != null ? fmtPrice(t.exit, dec) : "—"],
+                ["Account", accountById(t.accountId).name],
+                ["Opened", fmtT(t.openedAt)], ["Expiry", fmtT(t.expiresAt)],
+                ["Trade ID", t.id.slice(0, 8).toUpperCase()]].map(([k, v]) => (
+                <span key={k}><span className="block text-slate-500">{k}</span><b className="text-slate-200">{v}</b></span>
+              ))}
+            </div>
+          </div>
+        );
+      })}
+      {!shown.length && <p className="py-8 text-center text-sm text-slate-400">
+        {tab === "open" ? "No open trades. Place a BUY or SELL and it will appear here with live countdown." : "No closed trades yet."}
+      </p>}
       <button onClick={onReset} className="mt-4 w-full rounded-xl bg-white/10 py-3 font-bold">Reset demo balance to $10,000</button>
     </div>
   );
@@ -688,7 +808,7 @@ function Insights({ fetchQuote, copies, onCopy }: any) {
       <div className="mb-3 flex items-center">
         <h2 className="flex-1 text-lg font-black">Insights</h2>
         <button className="mr-2 rounded-full bg-white/10 px-3 py-1.5 text-sm" onClick={load}>↻ Refresh</button>
-        <span className="text-lg">⚙️</span>
+        <span className="text-slate-300"><Icon name="gear" /></span>
       </div>
       <div className="mb-3 flex gap-1">
         {(["Updates", "All"] as const).map(t => (
@@ -748,8 +868,8 @@ function MoreSheet({ state, stats, todayStats, onPanel, onSheet }: any) {
           <div key={k as string} className="rounded-xl bg-white/5 py-2"><b className="block text-base">{v}</b>{k}</div>
         ))}
       </div>
-      <Row label="🪙 Gold Top-Up / Gems / Market" onClick={() => onSheet("goldtopup")} />
-      <Row label="💳 Deposit" onClick={() => onSheet("deposit")} />
+      <Row label="Gold Top-Up / Gems / Market" onClick={() => onSheet("goldtopup")} />
+      <Row label="Deposit" onClick={() => onSheet("deposit")} />
       {rows.map(([label, value]) => (
         <Row key={label} label={label} value={value} onClick={() => label === "Market" ? onSheet("market") : label === "Finance" ? onSheet("deposit") : onPanel(label)} />
       ))}
@@ -761,7 +881,7 @@ function Panel({ name, state, stats, todayStats, onSheet, onToast }: any) {
   const content: Record<string, React.ReactNode> = {
     Trading: <p>Open trades: {stats.open} · Settled: {stats.settled} · Win rate: {stats.winRate}% · Net: {stats.netProfit}. Manage everything from the Trades tab.</p>,
     Profile: <p>Muhammed — forex trader & software developer.</p>,
-    Activities: <p>{state.activityDays.length} active day(s) · {state.copies} insights copied · {state.winsTotal} total wins · gems 🔴{state.gems.red} 🔵{state.gems.blue} 🟢{state.gems.green}.</p>,
+    Activities: <p>{state.activityDays.length} active day(s) · {state.copies} insights copied · {state.winsTotal} total wins · gems: red {state.gems.red} · blue {state.gems.blue} · green {state.gems.green}.</p>,
     Chat: <p>Community chat is coming soon.</p>,
     Help: <p>BUY wins if price is higher at expiry, SELL wins if lower; tie refunds your stake. Payout % is profit on top of stake. Feeds pause trading when stale or markets are closed — prices are never invented.</p>,
     Settings: <p>Your indicators, favourites and balances are saved on this device.</p>,
@@ -832,7 +952,7 @@ function GoldTopUp({ state, setState, onDeposit, onMarket, onToast }: any) {
   };
   return (
     <div>
-      <SheetTitle>🪙 Gold Top-Up</SheetTitle>
+      <SheetTitle>Gold Top-Up</SheetTitle>
       <div className="mb-3 flex gap-1">
         {([["bags", "Gold bags"], ["gems", "Gem exchange"], ["sell", "Sell items"]] as const).map(([t, label]) => (
           <button key={t} onClick={() => setTab(t)} className={`flex-1 rounded-full py-2 text-sm font-bold ${tab === t ? "bg-amber-500 text-black" : "bg-white/10"}`}>{label}</button>
@@ -845,7 +965,7 @@ function GoldTopUp({ state, setState, onDeposit, onMarket, onToast }: any) {
           <div className="grid grid-cols-2 gap-2">
             {bags.map(([g, usd]) => (
               <div key={g} className="rounded-2xl bg-gradient-to-b from-[#3a2c05] to-[#1c1503] p-3 text-center ring-1 ring-amber-500/30">
-                <div className="text-3xl">🪙</div>
+                <div className="mx-auto flex h-12 w-12 items-center justify-center rounded-full bg-amber-400/20 text-amber-300"><Icon name="coin" size={28} /></div>
                 <b className="block text-amber-300">{g.toLocaleString()} Gold</b>
                 <button onClick={onDeposit} className="mt-2 w-full rounded-xl bg-amber-500 py-2 font-black text-black">Deposit ${usd}</button>
               </div>
@@ -856,7 +976,7 @@ function GoldTopUp({ state, setState, onDeposit, onMarket, onToast }: any) {
       )}
       {tab === "gems" && (
         <div>
-          {([["red", "🔴 Red gem", 8], ["blue", "🔵 Blue gem", 40], ["green", "🟢 Green gem", 200]] as const).map(([k, label, rate]) => (
+          {([["red", "Red gem", 8], ["blue", "Blue gem", 40], ["green", "Green gem", 200]] as const).map(([k, label, rate]) => (
             <div key={k} className="flex items-center gap-3 border-b border-white/5 py-3">
               <span className="flex-1"><b>{label}</b><span className="block text-xs text-slate-400">1 = {rate} Gold</span></span>
               <b>× {state.gems[k]}</b>
@@ -929,7 +1049,7 @@ function Safe({ state, setState, onToast }: any) {
   };
   return (
     <div>
-      <SheetTitle>🔐 My Safe</SheetTitle>
+      <SheetTitle>My Safe</SheetTitle>
       <p className="mb-3 text-sm text-slate-300">Stored: <b>{money(state.safeDemo)}</b> demo · <b className="text-amber-300">G{state.safeGold.toFixed(2)}</b> gold</p>
       <input inputMode="decimal" value={amt} onChange={e => setAmt(e.target.value.replace(/[^0-9.]/g, ""))}
         className="mb-3 w-full rounded-xl bg-black/40 px-3 py-3 text-lg font-black text-white" />
@@ -948,11 +1068,11 @@ function DepositPlan() {
   const [amt, setAmt] = useState("30");
   const [msg, setMsg] = useState("");
   const methods: [string, string, string][] = [
-    ["🏦", "Bank Transfer", "NGN · Instant"],
-    ["💳", "Card", "Verve / Visa / Mastercard"],
-    ["📱", "USSD", "All Nigerian banks"],
-    ["🟢", "OPay / PalmPay", "Mobile money"],
-    ["₮", "Crypto USDT", "TRC20 / BEP20"],
+    ["bank", "Bank Transfer", "NGN · Instant"],
+    ["card", "Card", "Verve / Visa / Mastercard"],
+    ["phone", "USSD", "All Nigerian banks"],
+    ["wallet", "OPay / PalmPay", "Mobile money"],
+    ["coin", "Crypto USDT", "TRC20 / BEP20"],
   ];
   return (
     <div>
@@ -962,7 +1082,7 @@ function DepositPlan() {
         {methods.map(([icon, name, sub], i) => (
           <button key={name} onClick={() => setMethod(i)}
             className={`flex w-full items-center gap-3 rounded-2xl p-3.5 text-left ring-1 ${method === i ? "bg-emerald-500/10 ring-emerald-500" : "bg-white/5 ring-white/10"}`}>
-            <span className="text-2xl">{icon}</span>
+            <span className="flex h-10 w-10 items-center justify-center rounded-xl bg-white/5 text-emerald-400"><Icon name={icon} /></span>
             <span className="flex-1"><b className="block">{name}</b><span className="text-xs text-slate-400">{sub}</span></span>
             <span className={`h-5 w-5 rounded-full border-2 ${method === i ? "border-emerald-400 bg-emerald-400" : "border-slate-500"}`} />
           </button>
@@ -985,7 +1105,7 @@ function DepositPlan() {
         Deposit ${amt || "0"}
       </button>
       {msg && <p className="mt-2 text-center text-sm text-amber-300">{msg}</p>}
-      <p className="mt-2 text-center text-[11px] text-slate-500">🔒 Secure payment · Minimum deposit $10</p>
+      <p className="mt-2 text-center text-[11px] text-slate-500">Secure payment · Minimum deposit $10</p>
     </div>
   );
 }
@@ -1008,7 +1128,7 @@ function WalletScreen({ state, accountId, onAccounts, onGoldTopUp, onDemo }: any
           <b className="block text-lg">{money(state.balances.demo ?? 0)}</b>
         </div>
         <button onClick={onGoldTopUp} className="rounded-2xl bg-gradient-to-br from-[#4a3808] to-[#8a6d1f] p-3 text-left">
-          <span className="block text-[11px] text-amber-200">🪙 Gold</span>
+          <span className="block text-[11px] text-amber-200">Gold</span>
           <b className="block text-lg text-amber-300">G {(state.balances.gold ?? 0).toLocaleString("en-US", { minimumFractionDigits: 2 })}</b>
         </button>
       </div>
@@ -1040,4 +1160,14 @@ function WalletScreen({ state, accountId, onAccounts, onGoldTopUp, onDemo }: any
       </div>
     </div>
   );
+}
+
+function aggregate(candles: { t: number; o: number; h: number; l: number; c: number }[], tf: number) {
+  if (tf <= 1 || candles.length < tf) return candles;
+  const out: typeof candles = [];
+  for (let i = 0; i < candles.length; i += tf) {
+    const chunk = candles.slice(i, i + tf);
+    out.push({ t: chunk[0].t, o: chunk[0].o, h: Math.max(...chunk.map(c => c.h)), l: Math.min(...chunk.map(c => c.l)), c: chunk[chunk.length - 1].c });
+  }
+  return out;
 }
