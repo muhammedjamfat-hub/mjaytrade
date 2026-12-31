@@ -382,6 +382,72 @@ export default function Home() {
             <div className="text-[10px] text-slate-500">Indicator read for education only — no outcome is guaranteed.</div>
           </div>
         )}
+      </main>
+
+      {/* TRADE CARD */}
+      <section className={`z-20 mx-2 mb-1 rounded-2xl p-3 lg:mx-auto lg:mb-3 lg:w-[600px] ${gold ? "bg-gradient-to-b from-[#2a2006] to-[#171204] ring-1 ring-amber-500/40" : "bg-[#0d1b30] ring-1 ring-white/10"}`}>
+        <div className="mb-2 flex gap-1 text-xs font-bold">
+          {([["classic", "Trade"], ["pending", `Pending${pending.length ? ` (${pending.length})` : ""}`], ["express", "Express"]] as const).map(([t, label]) => (
+            <button key={t} onClick={() => setTradeTab(t)}
+              className={`rounded-full px-3 py-1 ${tradeTab === t ? "bg-emerald-500 text-white" : "bg-white/10 text-slate-300"}`}>{label}</button>
+          ))}
+          <span className="ml-auto self-center text-[11px] text-slate-400">{quote?.price != null ? fmtPrice(quote.price, asset.decimals) : "—"}</span>
+        </div>
+        <div className="flex gap-2">
+          <label className="flex-1"><span className="text-[11px] text-slate-400">Time</span>
+            <select value={expiry} onChange={e => setExpiry(+e.target.value)}
+              className="w-full rounded-xl bg-black/40 px-3 py-2.5 text-base font-bold text-white">
+              {EXPIRIES.map(sec => <option key={sec} value={sec}>{fmtExpiry(sec)}</option>)}
+            </select></label>
+          <label className="flex-1"><span className="text-[11px] text-slate-400">Amount ({gold ? "G" : "$"})</span>
+            <input inputMode="decimal" value={amount} onChange={e => setAmount(e.target.value.replace(/[^0-9.]/g, ""))}
+              className="w-full rounded-xl bg-black/40 px-3 py-2.5 text-base font-bold text-white" /></label>
+          {tradeTab === "pending" && (
+            <label className="flex-1"><span className="text-[11px] text-slate-400">Trigger price</span>
+              <input inputMode="decimal" value={trigger} onChange={e => setTrigger(e.target.value.replace(/[^0-9.]/g, ""))}
+                placeholder={quote?.price != null ? fmtPrice(quote.price, asset.decimals) : ""}
+                className="w-full rounded-xl bg-black/40 px-3 py-2.5 text-base font-bold text-white" /></label>
+          )}
+        </div>
+        <div className="mt-1.5 flex flex-wrap items-center gap-1.5">
+          {[5, 10, 25, 50, 100].map(v => (
+            <button key={v} onClick={() => setAmount(String(v))} className="rounded-full bg-white/10 px-2.5 py-1 text-xs font-bold">{gold ? "G" : "$"}{v}</button>
+          ))}
+          {[1, 2, 5].map(pct => (
+            <button key={pct} onClick={() => setAmount(String(Math.max(1, Math.round(balance * pct / 100))))}
+              className="rounded-full bg-white/5 px-2 py-1 text-[11px] font-bold text-slate-300">{pct}%</button>
+          ))}
+          <span className="ml-auto text-xs text-slate-300">
+            Profit: <b className="text-emerald-400">+{gold ? "G" : "$"}{payout != null ? potentialProfit(amtNum, payout).toFixed(2) : "—"}</b>
+            {payout != null ? ` · Return ${gold ? "G" : "$"}${(amtNum + potentialProfit(amtNum, payout)).toFixed(2)}` : ""}
+          </span>
+        </div>
+        {tradeTab === "express" && <p className="mt-1 text-[11px] text-slate-400">Express splits your amount across {asset.name} + your next favourite (or Bitcoin), same direction.</p>}
+        <div className="mt-2 flex gap-2">
+          <button disabled={!canTrade && tradeTab === "classic"}
+            onClick={() => tradeTab === "pending" ? addPending("BUY") : tradeTab === "express" ? express("BUY") : openTrade("BUY")}
+            className={`flex-1 rounded-xl py-3.5 text-lg font-black text-white disabled:opacity-40 ${highlight === "BUY" ? "ring-4 ring-emerald-300" : ""}`}
+            style={{ background: "linear-gradient(180deg,#22c55e,#15803d)" }}>
+            BUY {payout != null ? <span className="text-sm font-bold opacity-90">+{payout}%</span> : ""}
+          </button>
+          <button disabled={!canTrade && tradeTab === "classic"}
+            onClick={() => tradeTab === "pending" ? addPending("SELL") : tradeTab === "express" ? express("SELL") : openTrade("SELL")}
+            className={`flex-1 rounded-xl py-3.5 text-lg font-black text-white disabled:opacity-40 ${highlight === "SELL" ? "ring-4 ring-red-300" : ""}`}
+            style={{ background: "linear-gradient(180deg,#ef4444,#b91c1c)" }}>
+            SELL {payout != null ? <span className="text-sm font-bold opacity-90">+{payout}%</span> : ""}
+          </button>
+        </div>
+        {!canTrade && tradeTab === "classic" && (
+          <p className="mt-1.5 text-center text-[11px] text-amber-400">
+            {account.real ? "Top up your real account to start trading."
+              : disabled ? "This asset is temporarily unavailable."
+              : state.admin.maintenance ? "Maintenance mode is on."
+              : payout == null ? "This asset is temporarily unavailable."
+              : "Connecting to market…"}
+          </p>
+        )}
+      </section>
+
         {openTrades.length > 0 && (
           <section className="z-20 mx-2 mb-1 rounded-2xl bg-[#0d1b30] px-3 py-2 ring-1 ring-white/10 lg:mx-auto lg:w-[600px]">
             {openTrades.slice(0, 2).map(t => {
