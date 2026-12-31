@@ -369,7 +369,7 @@ export default function Home() {
 
       {/* CHART */}
       {screen === "trade" && (<>
-      <main className="relative z-0 min-h-0 flex-1">
+      <main className="relative z-0 min-h-[34dvh] flex-1">
         <Chart candles={aggregate(quote?.candles ?? [], tf)} price={quote?.price ?? null} decimals={asset.decimals}
           indicators={state.indicators} settings={state.indicatorSettings} gold={gold} chartType={chartType}
           openTrades={openTrades.filter(t => t.assetId === assetId)} />
@@ -383,118 +383,28 @@ export default function Home() {
           </div>
         )}
         {openTrades.length > 0 && (
-          <button onClick={() => setSheet("trades")} className="absolute right-2 top-2 z-10 rounded-full bg-black/55 px-3 py-1 text-xs font-bold backdrop-blur">
-            {openTrades.length} open · {Math.max(0, Math.ceil((Math.min(...openTrades.map(t => t.expiresAt)) - now) / 1000))}s
-          </button>
-        )}
-      </main>
-
-      {/* TRADE CARD */}
-      <section className={`z-20 mx-2 mb-1 rounded-2xl p-3 lg:mx-auto lg:mb-3 lg:w-[600px] ${gold ? "bg-gradient-to-b from-[#2a2006] to-[#171204] ring-1 ring-amber-500/40" : "bg-[#0d1b30] ring-1 ring-white/10"}`}>
-        <div className="mb-2 flex gap-1 text-xs font-bold">
-          {(["classic", "pending", "express"] as const).map(t => (
-            <button key={t} onClick={() => setTradeTab(t)}
-              className={`rounded-full px-3 py-1 capitalize ${tradeTab === t ? "bg-emerald-500 text-white" : "bg-white/10 text-slate-300"}`}>
-              {t === "classic" ? "Trade" : t === "pending" ? `Pending${pending.length ? ` (${pending.length})` : ""}` : "Express"}
-            </button>
-          ))}
-          <span className="ml-auto self-center text-[11px] text-slate-400">
-            {quote?.price != null ? fmtPrice(quote.price, asset.decimals) : "—"}
-          </span>
-        </div>
-        <div className="flex gap-2">
-          <label className="flex-1">
-            <span className="text-[11px] text-slate-400">Time</span>
-            <select value={expiry} onChange={e => setExpiry(+e.target.value)}
-              className="w-full rounded-xl bg-black/40 px-3 py-2.5 text-base font-bold text-white">
-              {EXPIRIES.map(s => <option key={s} value={s}>{fmtExpiry(s)}</option>)}
-            </select>
-          </label>
-          <label className="flex-1">
-            <span className="text-[11px] text-slate-400">Amount ({gold ? "G" : "$"})</span>
-            <input inputMode="decimal" value={amount} onChange={e => setAmount(e.target.value.replace(/[^0-9.]/g, ""))}
-              className="w-full rounded-xl bg-black/40 px-3 py-2.5 text-base font-bold text-white" />
-          </label>
-          {tradeTab === "pending" && (
-            <label className="flex-1">
-              <span className="text-[11px] text-slate-400">Trigger price</span>
-              <input inputMode="decimal" value={trigger} onChange={e => setTrigger(e.target.value.replace(/[^0-9.]/g, ""))}
-                placeholder={quote?.price != null ? fmtPrice(quote.price, asset.decimals) : ""}
-                className="w-full rounded-xl bg-black/40 px-3 py-2.5 text-base font-bold text-white" />
-            </label>
-          )}
-        </div>
-        <div className="mt-1 flex gap-1.5">
-          {[5, 10, 25, 50, 100].map(v => (
-            <button key={v} onClick={() => setAmount(String(v))} className="rounded-full bg-white/10 px-2.5 py-0.5 text-xs font-bold">{gold ? "G" : "$"}{v}</button>
-          ))}
-          {[1, 2, 5].map(pct => (
-            <button key={pct} onClick={() => setAmount(String(Math.max(1, Math.round(balance * pct / 100))))}
-              className="rounded-full bg-white/5 px-2 py-0.5 text-[11px] font-bold text-slate-300">{pct}%</button>
-          ))}
-          <span className="ml-auto text-xs text-slate-300">
-            Profit: <b className="text-emerald-400">+{gold ? "G" : "$"}{payout != null ? potentialProfit(amtNum, payout).toFixed(2) : "—"}</b>
-            {payout != null ? ` · Return ${gold ? "G" : "$"}${(amtNum + potentialProfit(amtNum, payout)).toFixed(2)}` : ""}
-          </span>
-        </div>
-        {tradeTab === "express" && <p className="mt-1 text-[11px] text-slate-400">Express splits your amount across {asset.name} + your next favourite (or Bitcoin), same direction.</p>}
-        <div className="mt-2 flex gap-2">
-          <button disabled={!canTrade && tradeTab === "classic"}
-            onClick={() => tradeTab === "pending" ? addPending("BUY") : tradeTab === "express" ? express("BUY") : openTrade("BUY")}
-            className={`flex-1 rounded-xl py-3.5 text-lg font-black text-white disabled:opacity-40 ${highlight === "BUY" ? "ring-4 ring-emerald-300" : ""}`}
-            style={{ background: "linear-gradient(180deg,#22c55e,#15803d)" }}>
-            BUY {payout != null ? <span className="text-sm font-bold opacity-90">+{payout}%</span> : ""}
-          </button>
-          <button disabled={!canTrade && tradeTab === "classic"}
-            onClick={() => tradeTab === "pending" ? addPending("SELL") : tradeTab === "express" ? express("SELL") : openTrade("SELL")}
-            className={`flex-1 rounded-xl py-3.5 text-lg font-black text-white disabled:opacity-40 ${highlight === "SELL" ? "ring-4 ring-red-300" : ""}`}
-            style={{ background: "linear-gradient(180deg,#ef4444,#b91c1c)" }}>
-            SELL {payout != null ? <span className="text-sm font-bold opacity-90">+{payout}%</span> : ""}
-          </button>
-        </div>
-        {!canTrade && tradeTab === "classic" && (
-          <p className="mt-1.5 text-center text-[11px] text-amber-400">
-            {account.real ? "Top up your real account to start trading."
-              : disabled ? "This asset is temporarily unavailable."
-              : state.admin.maintenance ? "Maintenance mode is on."
-              : payout == null ? "This asset is temporarily unavailable."
-              : `Connecting to market…`}
-          </p>
-        )}
-      </section>
-
-        {openTrades.length > 0 && (
-          <section className="z-20 mx-2 mb-2 max-h-44 overflow-y-auto rounded-2xl bg-[#0d1b30] p-3 ring-1 ring-white/10 lg:mx-auto lg:w-[600px]">
-            <div className="mb-2 flex items-center justify-between">
-              <b className="text-xs uppercase tracking-wide text-slate-300">Open trades ({openTrades.length})</b>
-              <button onClick={() => setScreen("history")} className="text-xs font-bold text-emerald-400">View all</button>
-            </div>
-            {openTrades.map(t => {
+          <section className="z-20 mx-2 mb-1 rounded-2xl bg-[#0d1b30] px-3 py-2 ring-1 ring-white/10 lg:mx-auto lg:w-[600px]">
+            {openTrades.slice(0, 2).map(t => {
               const left = Math.max(0, Math.ceil((t.expiresAt - now) / 1000));
-              const total = Math.max(1, Math.round((t.expiresAt - t.openedAt) / 1000));
               const cur = t.assetId === assetId ? quote?.price ?? null : null;
               const winning = cur == null ? null : t.direction === "BUY" ? cur > t.entry : cur < t.entry;
-              const dec = assetById(t.assetId).decimals;
               return (
-                <div key={t.id} className="mb-2 rounded-xl bg-white/5 p-2.5 last:mb-0">
-                  <div className="flex items-center gap-2 text-sm">
-                    <span className={`rounded px-1.5 py-0.5 text-[11px] font-black text-white ${t.direction === "BUY" ? "bg-emerald-600" : "bg-red-600"}`}>{t.direction}</span>
-                    <b>{t.assetName}</b>
-                    <span className="text-slate-300">{accountById(t.accountId).currency}{t.amount} · +{t.payout}%</span>
-                    <span className="ml-auto font-black tabular-nums">{Math.floor(left / 60)}:{String(left % 60).padStart(2, "0")}</span>
-                  </div>
-                  <div className="mt-1 flex items-center gap-2 text-[11px] text-slate-400">
-                    <span>Entry {fmtPrice(t.entry, dec)}</span>
-                    {cur != null && <span>· Now {fmtPrice(cur, dec)}</span>}
-                    <span>· Payout {accountById(t.accountId).currency}{(t.amount + potentialProfit(t.amount, t.payout)).toFixed(2)}</span>
-                    {winning != null && <b className={winning ? "text-emerald-400" : "text-red-400"}>{winning ? "WINNING" : "LOSING"}</b>}
-                  </div>
-                  <div className="mt-1.5 h-1 overflow-hidden rounded-full bg-white/10">
-                    <div className={`h-full ${winning === false ? "bg-red-500" : "bg-emerald-500"}`} style={{ width: `${Math.min(100, ((total - left) / total) * 100)}%` }} />
-                  </div>
-                </div>
+                <button key={t.id} onClick={() => setScreen("history")}
+                  className="flex w-full items-center gap-2 py-1 text-left text-sm">
+                  <span className={`rounded px-1.5 py-0.5 text-[11px] font-black text-white ${t.direction === "BUY" ? "bg-emerald-600" : "bg-red-600"}`}>{t.direction}</span>
+                  <b>{t.assetName}</b>
+                  <span className="text-slate-300">{accountById(t.accountId).currency}{t.amount}</span>
+                  {winning != null && <b className={`text-xs ${winning ? "text-emerald-400" : "text-red-400"}`}>{winning ? "WINNING" : "LOSING"}</b>}
+                  <span className="ml-auto font-black tabular-nums">{Math.floor(left / 60)}:{String(left % 60).padStart(2, "0")}</span>
+                  <span className="text-slate-500">›</span>
+                </button>
               );
             })}
+            {openTrades.length > 2 && (
+              <button onClick={() => setScreen("history")} className="w-full py-1 text-center text-xs font-bold text-emerald-400">
+                View all {openTrades.length} open trades
+              </button>
+            )}
           </section>
         )}
       </>)}
@@ -798,6 +708,7 @@ function IndicatorManager({ state, setState }: { state: AppState; setState: any 
 
 function TradesSheet({ state, pending, setPending, now, onReset }: any) {
   const [tab, setTab] = useState<"open" | "history">("open");
+  const [expanded, setExpanded] = useState<string | null>(null);
   const stats = tradeStats(state.trades);
   const open = state.trades.filter((t: Trade) => t.result === "open");
   const closed = state.trades.filter((t: Trade) => t.result !== "open");
@@ -834,7 +745,7 @@ function TradesSheet({ state, pending, setPending, now, onReset }: any) {
         const left = Math.max(0, Math.ceil((t.expiresAt - now) / 1000));
         return (
           <div key={t.id} className="mb-2 rounded-2xl bg-white/5 p-3">
-            <div className="flex items-center gap-2">
+            <button className="flex w-full items-center gap-2 text-left" onClick={() => setExpanded(expanded === t.id ? null : t.id)}>
               <span className={`rounded px-1.5 py-0.5 text-[11px] font-black text-white ${t.direction === "BUY" ? "bg-emerald-600" : "bg-red-600"}`}>{t.direction}</span>
               <b className="text-sm">{t.assetName}</b>
               <span className="text-[11px] uppercase text-slate-400">{t.kind}</span>
@@ -844,8 +755,10 @@ function TradesSheet({ state, pending, setPending, now, onReset }: any) {
                   : t.result === "tie" ? "Tie · refunded"
                   : t.result === "cancelled" ? "Refunded" : `-${cur}${Math.abs(t.profit).toFixed(2)}`}
               </b>
-            </div>
-            <div className="mt-2 grid grid-cols-3 gap-x-3 gap-y-1.5 text-[11px]">
+              <span className="text-slate-500">{expanded === t.id ? "▾" : "›"}</span>
+            </button>
+            {expanded === t.id && (
+            <div className="mt-2 grid grid-cols-3 gap-x-3 gap-y-1.5 border-t border-white/5 pt-2 text-[11px]">
               {[["Amount", `${cur}${t.amount.toFixed(2)}`], ["Payout", `+${t.payout}%`],
                 ["Potential return", `${cur}${(t.amount + potentialProfit(t.amount, t.payout)).toFixed(2)}`],
                 ["Entry price", fmtPrice(t.entry, dec)],
@@ -856,6 +769,7 @@ function TradesSheet({ state, pending, setPending, now, onReset }: any) {
                 <span key={k}><span className="block text-slate-500">{k}</span><b className="text-slate-200">{v}</b></span>
               ))}
             </div>
+            )}
           </div>
         );
       })}
@@ -1134,33 +1048,61 @@ function Market({ state, setState, onToast }: any) {
 }
 
 function Safe({ state, setState, onToast }: any) {
+  const [kind, setKind] = useState<"gold" | "demo">("gold");
   const [amt, setAmt] = useState("100");
-  const move = (kind: "demo" | "gold", dir: 1 | -1) => {
+  const isGold = kind === "gold";
+  const available = isGold ? state.balances.gold : state.balances.demo;
+  const saved = isGold ? state.safeGold : state.safeDemo;
+  const fmt = (v: number) => isGold ? `G${v.toFixed(2)}` : money(v);
+  const move = (dir: 1 | -1) => {
     const v = parseFloat(amt) || 0;
-    if (v <= 0) return;
-    setState((s: AppState) => {
-      if (kind === "demo") {
-        if (dir === 1 && s.balances.demo < v) { onToast("Not enough demo balance."); return s; }
-        if (dir === -1 && s.safeDemo < v) { onToast("Not enough in Safe."); return s; }
-        return { ...s, safeDemo: +(s.safeDemo + dir * v).toFixed(2), balances: { ...s.balances, demo: +(s.balances.demo - dir * v).toFixed(2) } };
-      }
-      if (dir === 1 && s.balances.gold < v) { onToast("Not enough Gold."); return s; }
-      if (dir === -1 && s.safeGold < v) { onToast("Not enough Gold in Safe."); return s; }
-      return { ...s, safeGold: +(s.safeGold + dir * v).toFixed(2), balances: { ...s.balances, gold: +(s.balances.gold - dir * v).toFixed(2) } };
-    });
+    if (v <= 0) { onToast("Enter an amount first."); return; }
+    if (dir === 1 && available < v) { onToast(`Not enough ${isGold ? "Gold" : "demo balance"} — you have ${fmt(available)}.`); return; }
+    if (dir === -1 && saved < v) { onToast(`Not enough in Safe — you saved ${fmt(saved)}.`); return; }
+    setState((s: AppState) => isGold
+      ? { ...s, safeGold: +(s.safeGold + dir * v).toFixed(2), balances: { ...s.balances, gold: +(s.balances.gold - dir * v).toFixed(2) } }
+      : { ...s, safeDemo: +(s.safeDemo + dir * v).toFixed(2), balances: { ...s.balances, demo: +(s.balances.demo - dir * v).toFixed(2) } });
+    onToast(dir === 1 ? `Saved ${fmt(v)} to Safe.` : `Moved ${fmt(v)} back to your ${isGold ? "Gold" : "demo"} account.`);
   };
   return (
     <div>
       <SheetTitle>My Safe</SheetTitle>
-      <p className="mb-3 text-sm text-slate-300">Stored: <b>{money(state.safeDemo)}</b> demo · <b className="text-amber-300">G{state.safeGold.toFixed(2)}</b> gold</p>
-      <input inputMode="decimal" value={amt} onChange={e => setAmt(e.target.value.replace(/[^0-9.]/g, ""))}
-        className="mb-3 w-full rounded-xl bg-black/40 px-3 py-3 text-lg font-black text-white" />
-      <div className="grid grid-cols-2 gap-2">
-        <button onClick={() => move("demo", 1)} className="rounded-xl bg-emerald-600 py-3 font-bold">Demo → Safe</button>
-        <button onClick={() => move("demo", -1)} className="rounded-xl bg-white/10 py-3 font-bold">Safe → Demo</button>
-        <button onClick={() => move("gold", 1)} className="rounded-xl bg-amber-500 py-3 font-black text-black">Gold → Safe</button>
-        <button onClick={() => move("gold", -1)} className="rounded-xl bg-white/10 py-3 font-bold">Safe → Gold</button>
+      <p className="mb-3 text-sm text-slate-400">Keep money aside so you don't trade it by mistake. Move it back anytime.</p>
+      <div className="mb-3 flex gap-1 rounded-full bg-white/5 p-1">
+        {([["gold", "Gold"], ["demo", "Demo"]] as const).map(([k, label]) => (
+          <button key={k} onClick={() => setKind(k)}
+            className={`flex-1 rounded-full py-2.5 text-sm font-black ${kind === k ? (k === "gold" ? "bg-amber-500 text-black" : "bg-emerald-600 text-white") : "text-slate-300"}`}>{label}</button>
+        ))}
       </div>
+      <div className="mb-3 grid grid-cols-2 gap-2 text-center">
+        <div className="rounded-2xl bg-white/5 p-3">
+          <span className="block text-[11px] text-slate-400">In your {isGold ? "Gold" : "demo"} account</span>
+          <b className={`block text-lg ${isGold ? "text-amber-300" : ""}`}>{fmt(available)}</b>
+        </div>
+        <div className="rounded-2xl bg-white/5 p-3 ring-1 ring-emerald-500/40">
+          <span className="block text-[11px] text-slate-400">Saved in Safe</span>
+          <b className="block text-lg text-emerald-400">{fmt(saved)}</b>
+        </div>
+      </div>
+      <p className="mb-1 text-xs font-bold text-slate-400">Amount {isGold ? "(Gold)" : "($)"}</p>
+      <div className="mb-2 flex items-center gap-2 rounded-xl bg-black/40 p-2 ring-1 ring-white/10">
+        <input inputMode="decimal" value={amt} onChange={e => setAmt(e.target.value.replace(/[^0-9.]/g, ""))}
+          className="w-full bg-transparent px-2 text-lg font-black text-white outline-none" />
+        <button onClick={() => setAmt(String(available))} className="rounded-lg bg-white/10 px-2 py-1 text-xs font-bold">MAX</button>
+      </div>
+      <div className="mb-3 flex gap-1.5">
+        {[10, 50, 100, 500].map(v => (
+          <button key={v} onClick={() => setAmt(String(v))}
+            className={`flex-1 rounded-full py-1.5 text-xs font-bold ${amt === String(v) ? "bg-white text-black" : "bg-white/10"}`}>{isGold ? "G" : "$"}{v}</button>
+        ))}
+      </div>
+      <button onClick={() => move(1)}
+        className={`w-full rounded-xl py-3.5 text-base font-black ${isGold ? "bg-amber-500 text-black" : "bg-emerald-600 text-white"}`}>
+        Save {fmt(parseFloat(amt) || 0)} to Safe
+      </button>
+      <button onClick={() => move(-1)} className="mt-2 w-full rounded-xl bg-white/10 py-3 font-bold">
+        Move back to {isGold ? "Gold" : "demo"} account
+      </button>
     </div>
   );
 }
