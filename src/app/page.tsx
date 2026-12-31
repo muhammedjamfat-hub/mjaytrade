@@ -6,6 +6,7 @@ import { tradable, type Quote } from "@/lib/feeds";
 import { computeSignal, type Signal } from "@/lib/signals";
 import { potentialProfit, settleTrade, tradeStats, uid, type Direction, type Trade } from "@/lib/trades";
 import { ACCOUNTS, accountById, defaultState, loadState, money, saveState, type AppState } from "@/lib/store";
+import { supabaseBrowser } from "@/lib/supabase";
 
 const ICON_PATHS: Record<string, string> = {
   trade: "M3 17l5-6 4 3 6-8M14 6h4v4M3 21h18",
@@ -1295,10 +1296,29 @@ function AuthScreen({ onEnter }: { onEnter: (u: { name: string; email: string })
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [err, setErr] = useState("");
-  const submit = () => {
+  const [busy, setBusy] = useState(false);
+  const submit = async () => {
     if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email)) { setErr("Enter a valid email address."); return; }
     if (password.length < 6) { setErr("Password must be at least 6 characters."); return; }
-    onEnter({ name: name.trim() || email.split("@")[0], email });
+    const sb = supabaseBrowser();
+    if (!sb) { onEnter({ name: name.trim() || email.split("@")[0], email }); return; }
+    setBusy(true); setErr("");
+    try {
+      if (tab === "register") {
+        const { data, error } = await sb.auth.signUp({
+          email, password,
+          options: { data: { display_name: name.trim() || email.split("@")[0] } },
+        });
+        if (error) throw error;
+        if (!data.session) { setErr("Account created. Check your email to confirm, then log in."); setTab("login"); return; }
+      } else {
+        const { error } = await sb.auth.signInWithPassword({ email, password });
+        if (error) throw error;
+      }
+      onEnter({ name: name.trim() || email.split("@")[0], email });
+    } catch (e: any) {
+      setErr(e?.message ?? "Authentication failed. Try again.");
+    } finally { setBusy(false); }
   };
   return (
     <div className="fixed inset-0 overflow-y-auto text-white" style={{ background: "radial-gradient(1000px 600px at 80% -10%, rgba(34,197,94,.25), transparent), linear-gradient(180deg,#0a1a30,#050c17)" }}>
@@ -1340,8 +1360,8 @@ function AuthScreen({ onEnter }: { onEnter: (u: { name: string; email: string })
             <input value={password} onChange={e => setPassword(e.target.value)} placeholder="Minimum 6 characters" type="password"
               className="w-full rounded-xl bg-black/40 px-3 py-3 text-white outline-none ring-1 ring-white/10 focus:ring-emerald-500" /></label>
           {err && <p className="mb-3 text-sm text-red-400">{err}</p>}
-          <button onClick={submit} className="w-full rounded-xl bg-emerald-600 py-3.5 text-lg font-black text-white">
-            {tab === "register" ? "Create free account" : "Log in"}
+          <button onClick={submit} disabled={busy} className="w-full rounded-xl bg-emerald-600 py-3.5 text-lg font-black text-white disabled:opacity-50">
+            {busy ? "Please wait…" : tab === "register" ? "Create free account" : "Log in"}
           </button>
           <button onClick={() => onEnter({ name: "Guest Trader", email: "demo@mjaytrade" })}
             className="mt-2 w-full rounded-xl bg-white/10 py-3.5 font-black">Try free demo — $10,000</button>
