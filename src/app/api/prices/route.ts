@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
-import { assetById, type Asset } from "@/lib/assets";
+import { ASSETS, assetById, type Asset } from "@/lib/assets";
 import { deriveStatus, krakenResult, resolvePrice, type Quote } from "@/lib/feeds";
 import type { Candle } from "@/lib/indicators";
 
@@ -95,12 +95,30 @@ async function yahoo(symbol: string): Promise<{ price: number | null; candles: C
   return { price, candles: candles.slice(-180), updatedAt };
 }
 
+// Best-effort per-instance rate limit (edge/serverless instances are ephemeral;
+// production should also enable Vercel Firewall / WAF rate limiting).
+const hits = new Map<string, { n: number; reset: number }>();
+function rateLimited(ip: string): boolean {
+  const now = Date.now();
+  const h = hits.get(ip);
+  if (!h || now > h.reset) { hits.set(ip, { n: 1, reset: now + 60_000 }); return false; }
+  h.n += 1;
+  return h.n > 240; // 240 req/min/IP — app polls ~20/min + markets burst
+}
+
 export async function GET(req: NextRequest) {
+  const ip = req.headers.get("x-forwarded-for")?.split(",")[0]?.trim() || "unknown";
+  if (rateLimited(ip)) {
+    return NextResponse.json({ error: "Too many requests" }, { status: 429, headers: { "Retry-After": "60" } });
+  }
   const id = req.nextUrl.searchParams.get("asset") ?? "EURUSD";
+  if (!/^[A-Z0-9]{2,12}$/.test(id) || !ASSETS.some(a => a.id === id)) {
+    return NextResponse.json({ error: "Unknown asset" }, { status: 400 });
+  }
   const asset = assetById(id);
   if (asset.source === "none" || asset.payout == null) {
     const q: Quote = { assetId: asset.id, price: null, candles: [], status: "N/A", source: "none", updatedAt: null, note: "No reliable real feed — not tradable" };
-    return NextResponse.json(q);
+    return NextResponse.json(q, { headers: { "Cache-Control": "no-store" } });
   }
   try {
     const r = asset.source === "kraken" ? await kraken(asset)

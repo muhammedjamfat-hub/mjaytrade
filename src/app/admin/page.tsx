@@ -29,8 +29,8 @@ export default function Admin() {
     return (
       <div className="flex min-h-dvh items-center justify-center bg-[#060d1a] p-4">
         <div className="w-full max-w-sm rounded-3xl bg-[#0c1a2e] p-6">
-          <h1 className="mb-1 text-xl font-black">🛡️ MJAYTRADE Admin</h1>
-          <p className="mb-4 text-xs text-amber-400">Local PIN gate for this stage. Production MUST use server-side auth (Auth.js/Clerk + role checks) before real users or money.</p>
+          <h1 className="mb-1 text-xl font-black">MJAYTRADE Admin</h1>
+          <p className="mb-4 text-xs text-slate-400">Authorised access only. All actions are audit-logged.</p>
           <input type="password" inputMode="numeric" value={pin} onChange={e => setPin(e.target.value)}
             placeholder={hasPin ? "Enter admin PIN" : "Set an admin PIN (min 4 digits)"}
             className="mb-3 w-full rounded-xl bg-black/40 px-3 py-3 text-lg font-black text-white" />
@@ -68,7 +68,7 @@ export default function Admin() {
     <div className="min-h-dvh bg-[#060d1a] p-4">
       <div className="mx-auto max-w-5xl">
         <div className="mb-3 flex flex-wrap items-center gap-3">
-          <h1 className="flex-1 text-xl font-black">🛡️ MJAYTRADE Admin Dashboard</h1>
+          <h1 className="flex-1 text-xl font-black">MJAYTRADE Admin Dashboard</h1>
           <a href="/" className="rounded-xl bg-white/10 px-4 py-2 text-sm font-bold">← Trading</a>
           <button onClick={() => setUnlocked(false)} className="rounded-xl bg-white/10 px-4 py-2 text-sm font-bold">Lock</button>
         </div>
@@ -191,7 +191,7 @@ export default function Admin() {
               <button className="rounded-xl bg-white/10 px-4 py-2.5 font-bold"
                 onClick={() => act(`Admin revoke −G${grantAmt}`, s => ({ ...s, balances: { ...s.balances, gold: Math.max(0, +(s.balances.gold - (+grantAmt || 0)).toFixed(2)) } }))}>Revoke Gold</button>
               <button className="rounded-xl bg-white/10 px-4 py-2.5 font-bold"
-                onClick={() => act("Admin grant +1 red gem", s => ({ ...s, gems: { ...s.gems, red: s.gems.red + 1 } }))}>+1 🔴 gem</button>
+                onClick={() => act("Admin grant +1 red gem", s => ({ ...s, gems: { ...s.gems, red: s.gems.red + 1 } }))}>+1 red gem</button>
               <button className="rounded-xl bg-white/10 px-4 py-2.5 font-bold"
                 onClick={() => act("Demo reset to $10,000", s => ({ ...s, balances: { ...s.balances, demo: 10000 } }))}>Reset demo</button>
             </div>
