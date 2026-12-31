@@ -510,8 +510,8 @@ export default function Home() {
       {toast && <div className="fixed left-1/2 top-16 z-50 w-[92%] max-w-md -translate-x-1/2 rounded-xl bg-black/85 px-4 py-2.5 text-center text-sm font-semibold ring-1 ring-white/20">{toast}</div>}
 
       {sheet && (
-        <div className="fixed inset-0 z-40 flex items-end bg-black/60" onClick={() => setSheet(null)}>
-          <div className="sheet mx-auto max-h-[88dvh] w-full max-w-2xl overflow-y-auto rounded-t-3xl bg-[#0c1a2e] p-4 pb-8 no-scrollbar"
+        <div className="fixed inset-0 z-40 flex items-end bg-black/60 lg:items-center lg:p-6" onClick={() => setSheet(null)}>
+          <div className="sheet mx-auto max-h-[88dvh] w-full max-w-2xl overflow-y-auto rounded-t-3xl lg:max-h-[90dvh] lg:rounded-3xl bg-[#0c1a2e] p-4 pb-8 no-scrollbar"
             onClick={e => e.stopPropagation()}>
             <div className="mx-auto mb-3 h-1.5 w-12 rounded-full bg-white/25" />
             {sheet === "assets" && <AssetPicker state={state} setState={setState} current={assetId}
@@ -643,7 +643,7 @@ function AssetPicker({ state, setState, current, onPick }: { state: AppState; se
   if (sortRevenue) list = [...list].sort((a, b) => (b.payout ?? -1) - (a.payout ?? -1));
   useEffect(() => {
     let alive = true;
-    const ids = ASSETS.filter(a => a.category === cat).slice(0, 8).map(a => a.id);
+    const ids = ASSETS.filter(a => a.category === cat).map(a => a.id);
     (async () => {
       for (const id of ids) {
         try {
