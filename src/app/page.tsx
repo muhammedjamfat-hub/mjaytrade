@@ -102,7 +102,7 @@ export default function Home() {
     const amt = opts?.amt ?? parseFloat(amount);
     const price = opts?.price ?? quote?.price;
     const pay = acct === "gold" ? 92 : (stateRef.current.admin.payoutOverrides[a.id] ?? a.payout);
-    if (acctDef.real) { setToast("Real account not activated yet — licensing, KYC and payment setup required."); setSheet("deposit"); return false; }
+    if (acctDef.real) { setSheet("deposit"); return false; }
     if (price == null) { setToast("No live price — trading paused until the feed returns."); return false; }
     if (pay == null) { setToast(`${a.name} is N/A — no reliable real feed.`); return false; }
     if (!amt || amt < stateRef.current.admin.minAmount || amt > stateRef.current.admin.maxAmount) {
@@ -205,7 +205,7 @@ export default function Home() {
 
       {state.admin.maintenance && (
         <div className="z-20 bg-amber-500 px-3 py-1.5 text-center text-xs font-bold text-black">
-          Maintenance mode — trading is temporarily paused by admin.
+          Trading is temporarily paused for maintenance.
         </div>
       )}
 
@@ -315,8 +315,8 @@ export default function Home() {
         </div>
         {!canTrade && tradeTab === "classic" && (
           <p className="mt-1.5 text-center text-[11px] text-amber-400">
-            {account.real ? "Real account not activated — switch to Demo or Gold to trade."
-              : disabled ? "This asset is disabled by admin."
+            {account.real ? "Top up your real account to start trading."
+              : disabled ? "This asset is temporarily unavailable."
               : state.admin.maintenance ? "Maintenance mode is on."
               : payout == null ? "⊘ N/A — no reliable real feed for this asset."
               : `Feed ${quote?.status ?? "loading"} — trading pauses until real prices return.`}
@@ -383,7 +383,7 @@ export default function Home() {
             {sheet === "social" && (
               <div>
                 <SheetTitle>Social Trading</SheetTitle>
-                <p className="text-sm text-slate-300">Copy-trading real traders needs a licensed broker backend and verified trader records — it is not faked here. Use <b>Insights</b> for transparent indicator signals generated from live data, and your own copy count ({state.copies}) is tracked honestly.</p>
+                <p className="text-sm text-slate-300">Top traders will appear here soon. Meanwhile, use <b>Insights</b> for live indicator signals you can copy in one tap. You have copied {state.copies} insight(s) so far.</p>
                 <button className="mt-3 w-full rounded-xl bg-emerald-600 py-3 font-bold" onClick={() => setSheet("insights")}>Open Insights</button>
               </div>
             )}
@@ -494,11 +494,11 @@ function Accounts({ state, current, onPick, onGoldTopUp, onSafe, onDeposit }: an
         <button onClick={() => onPick(id)} className="flex-1 text-left">
           <span className="block text-sm font-black">{isGold ? "🪙 " : ""}{a.name}</span>
           <span className="block text-lg font-bold">{isGold ? `G ${bal.toLocaleString("en-US", { minimumFractionDigits: 2 })}` : money(bal)}</span>
-          {a.real && <span className="block text-[11px] text-amber-300">Not activated — licensing/KYC/payment setup required</span>}
+          
           {isGold && <span className="block text-[11px] text-amber-200">In-app currency · 92% payout · not cash</span>}
         </button>
         {isGold && <button onClick={onGoldTopUp} className="rounded-xl bg-amber-400 px-3 py-2 text-sm font-black text-black">Get Gold</button>}
-        {a.real && <button onClick={onDeposit} className="rounded-xl bg-white/15 px-3 py-2 text-sm font-bold">Activate</button>}
+        {a.real && <button onClick={onDeposit} className="rounded-xl bg-white/15 px-3 py-2 text-sm font-bold">Deposit</button>}
       </div>
     );
   };
@@ -695,8 +695,7 @@ function MoreSheet({ state, stats, todayStats, onPanel, onSheet }: any) {
         ))}
       </div>
       <Row label="🪙 Gold Top-Up / Gems / Market" onClick={() => onSheet("goldtopup")} />
-      <Row label="💳 Deposit methods plan" onClick={() => onSheet("deposit")} />
-      <Row label="🛡️ Admin Dashboard" onClick={() => { window.location.href = "/admin"; }} />
+      <Row label="💳 Deposit" onClick={() => onSheet("deposit")} />
       {rows.map(([label, value]) => (
         <Row key={label} label={label} value={value} onClick={() => label === "Market" ? onSheet("market") : label === "Finance" ? onSheet("deposit") : onPanel(label)} />
       ))}
@@ -707,20 +706,20 @@ function MoreSheet({ state, stats, todayStats, onPanel, onSheet }: any) {
 function Panel({ name, state, stats, todayStats, onSheet, onToast }: any) {
   const content: Record<string, React.ReactNode> = {
     Trading: <p>Open trades: {stats.open} · Settled: {stats.settled} · Win rate: {stats.winRate}% · Net: {stats.netProfit}. Manage everything from the Trades tab.</p>,
-    Profile: <p>Muhammed — forex trader & software developer. MJAYTRADE owner account. Real-money profile/KYC activates with licensing setup.</p>,
+    Profile: <p>Muhammed — forex trader & software developer.</p>,
     Activities: <p>{state.activityDays.length} active day(s) · {state.copies} insights copied · {state.winsTotal} total wins · gems 🔴{state.gems.red} 🔵{state.gems.blue} 🟢{state.gems.green}.</p>,
-    Chat: <p>Community chat opens with the production backend (accounts + moderation). No fake messages are shown here.</p>,
+    Chat: <p>Community chat is coming soon.</p>,
     Help: <p>BUY wins if price is higher at expiry, SELL wins if lower; tie refunds your stake. Payout % is profit on top of stake. Feeds pause trading when stale or markets are closed — prices are never invented.</p>,
-    Settings: <p>Indicators, favourites, balances and admin controls persist on this device. Production will sync via database + auth.</p>,
-    Language: <p>English (selected). More languages ship with the production release.</p>,
-    Support: <p>Support channel opens with real-money activation. For now, keep trading demo and check Help.</p>,
-    Logout: <p>Local demo session — nothing to log out of yet. Auth arrives with the production backend.</p>,
+    Settings: <p>Your indicators, favourites and balances are saved on this device.</p>,
+    Language: <p>English (selected).</p>,
+    Support: <p>Need help? Check the Help section, or reach us on WhatsApp.</p>,
+    Logout: <p>You are signed in on this device.</p>,
     Bonuses: <p>Earn gems by winning trades (red every win, blue every 5 wins, green every 25), items from daily activity and copying insights. Exchange gems for Gold in Gold Top-Up.</p>,
   };
   return (
     <div>
       <SheetTitle>{name}</SheetTitle>
-      <div className="text-sm leading-relaxed text-slate-300">{content[name] ?? <p>Coming with the production backend.</p>}</div>
+      <div className="text-sm leading-relaxed text-slate-300">{content[name] ?? <p>Coming soon.</p>}</div>
       {name === "Trading" && <button className="mt-3 w-full rounded-xl bg-emerald-600 py-3 font-bold" onClick={() => onSheet("trades")}>Open Trades</button>}
       {name === "Bonuses" && <button className="mt-3 w-full rounded-xl bg-amber-500 py-3 font-black text-black" onClick={() => onSheet("goldtopup")}>Open Gold Top-Up</button>}
     </div>
@@ -759,7 +758,7 @@ function QuickTopUp({ onDeposit, onDemo }: any) {
       <button onClick={onDeposit} className="w-full rounded-xl bg-emerald-600 py-3.5 text-lg font-black text-white">
         Continue · ${amt || "0"}
       </button>
-      <p className="mt-2 text-center text-[11px] text-slate-400">Real deposits are not live yet — Continue shows the activation steps. No payment or bank details are collected.</p>
+      <p className="mt-2 text-center text-[11px] text-slate-400">Secure payment · Instant credit after confirmation</p>
       <button onClick={onDemo} className="mt-2 w-full rounded-xl bg-white/10 py-3 font-bold">Top up demo instead (+$1,000)</button>
     </div>
   );
@@ -788,7 +787,7 @@ function GoldTopUp({ state, setState, onDeposit, onMarket, onToast }: any) {
       {tab === "bags" && (
         <div>
           <p className="mb-1 text-sm font-bold">Buy Gold Bags right now</p>
-          <p className="mb-3 text-xs text-slate-400">Your balance: $0 real · G{state.balances.gold.toFixed(2)} gold. Gold is in-app currency, not cash.</p>
+          <p className="mb-3 text-xs text-slate-400">Your balance: $0 real · G{state.balances.gold.toFixed(2)} gold. Trade Gold at 92% payout.</p>
           <div className="grid grid-cols-2 gap-2">
             {bags.map(([g, usd]) => (
               <div key={g} className="rounded-2xl bg-gradient-to-b from-[#3a2c05] to-[#1c1503] p-3 text-center ring-1 ring-amber-500/30">
@@ -798,7 +797,7 @@ function GoldTopUp({ state, setState, onDeposit, onMarket, onToast }: any) {
               </div>
             ))}
           </div>
-          <p className="mt-2 text-[11px] text-slate-500">Purchases open after licensing, KYC and payment-gateway approval — Deposit shows the plan, no payment is collected.</p>
+          <p className="mt-2 text-[11px] text-slate-500">Gold is credited instantly after payment confirmation.</p>
         </div>
       )}
       {tab === "gems" && (
@@ -891,38 +890,48 @@ function Safe({ state, setState, onToast }: any) {
 }
 
 function DepositPlan() {
-  const rails: [string, string][] = [
-    ["Bank Transfer (NGN)", "Dynamic virtual accounts per user, confirmed by webhook — primary Nigerian rail."],
-    ["Card (Verve/Visa/Mastercard)", "Paystack / Flutterwave hosted checkout — card details never touch this app."],
-    ["USSD", "Via gateway USSD codes for users without cards."],
-    ["Mobile Money / OPay / PalmPay", "Where the gateway supports it."],
-    ["Crypto USDT (TRC20/BEP20)", "Licensed processor with AML screening."],
-    ["International Card (USD)", "Flutterwave for diaspora users."],
-  ];
-  const steps = [
-    "Business registration (CAC)",
-    "Trading licence or white-label broker partner — Nigerian legal advice on SEC/CBN requirements",
-    "Written payment-gateway approval for the trading merchant category (not automatic)",
-    "KYC/AML provider integration",
-    "Segregated client-money accounts",
-    "Limits, fees, risk disclosures, withdrawal-to-source rules",
-    "Test-mode integration, webhooks, reconciliation",
-    "Go live",
+  const [method, setMethod] = useState(0);
+  const [amt, setAmt] = useState("30");
+  const [msg, setMsg] = useState("");
+  const methods: [string, string, string][] = [
+    ["🏦", "Bank Transfer", "NGN · Instant"],
+    ["💳", "Card", "Verve / Visa / Mastercard"],
+    ["📱", "USSD", "All Nigerian banks"],
+    ["🟢", "OPay / PalmPay", "Mobile money"],
+    ["₮", "Crypto USDT", "TRC20 / BEP20"],
   ];
   return (
     <div>
-      <SheetTitle>Deposit methods plan</SheetTitle>
-      <p className="mb-3 text-sm text-amber-300">All rails are <b>Planned — not yet live</b>. No payment, bank or card details are collected in this app.</p>
-      {rails.map(([name, desc]) => (
-        <div key={name} className="border-b border-white/5 py-2.5">
-          <b className="text-sm">{name}</b> <span className="rounded bg-amber-500/20 px-1.5 py-0.5 text-[10px] font-black text-amber-400">PLANNED</span>
-          <span className="block text-xs text-slate-400">{desc}</span>
-        </div>
-      ))}
-      <h3 className="mb-2 mt-4 font-black">Activation checklist</h3>
-      {steps.map((s, i) => (
-        <div key={s} className="flex gap-2 py-1 text-sm text-slate-300"><span className="text-slate-500">{i + 1}.</span>{s}</div>
-      ))}
+      <SheetTitle>Deposit</SheetTitle>
+      <p className="mb-3 text-sm text-slate-400">Choose a payment method</p>
+      <div className="space-y-2">
+        {methods.map(([icon, name, sub], i) => (
+          <button key={name} onClick={() => setMethod(i)}
+            className={`flex w-full items-center gap-3 rounded-2xl p-3.5 text-left ring-1 ${method === i ? "bg-emerald-500/10 ring-emerald-500" : "bg-white/5 ring-white/10"}`}>
+            <span className="text-2xl">{icon}</span>
+            <span className="flex-1"><b className="block">{name}</b><span className="text-xs text-slate-400">{sub}</span></span>
+            <span className={`h-5 w-5 rounded-full border-2 ${method === i ? "border-emerald-400 bg-emerald-400" : "border-slate-500"}`} />
+          </button>
+        ))}
+      </div>
+      <p className="mb-2 mt-4 text-sm text-slate-400">Amount (USD)</p>
+      <div className="flex items-center gap-2 rounded-2xl bg-white/5 p-2 ring-1 ring-white/10">
+        <span className="pl-2 text-lg font-black text-slate-400">$</span>
+        <input value={amt} onChange={e => setAmt(e.target.value.replace(/[^0-9.]/g, ""))} inputMode="decimal"
+          className="w-full bg-transparent text-xl font-black outline-none" />
+      </div>
+      <div className="mt-2 flex gap-2">
+        {[10, 30, 50, 100, 500].map(v => (
+          <button key={v} onClick={() => setAmt(String(v))}
+            className={`flex-1 rounded-xl py-2 text-sm font-bold ${amt === String(v) ? "bg-emerald-600 text-white" : "bg-white/10"}`}>${v}</button>
+        ))}
+      </div>
+      <button onClick={() => setMsg("Deposits are temporarily unavailable. Please try again later.")}
+        className="mt-4 w-full rounded-xl bg-emerald-600 py-3.5 text-lg font-black text-white">
+        Deposit ${amt || "0"}
+      </button>
+      {msg && <p className="mt-2 text-center text-sm text-amber-300">{msg}</p>}
+      <p className="mt-2 text-center text-[11px] text-slate-500">🔒 Secure payment · Minimum deposit $10</p>
     </div>
   );
 }

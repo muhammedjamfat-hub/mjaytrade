@@ -34,27 +34,11 @@ export default function Chart({ candles, price, decimals, indicators, settings, 
       if (gold) { bg.addColorStop(0, "#1a1405"); bg.addColorStop(1, "#0d0a02"); }
       else { bg.addColorStop(0, "#0a1628"); bg.addColorStop(1, "#060d1a"); }
       ctx.fillStyle = bg; ctx.fillRect(0, 0, W, H);
-      // original mountain/terrain backdrop
-      const ridge = (base: number, amp: number, color: string, seed: number) => {
-        ctx.beginPath(); ctx.moveTo(0, H);
-        for (let x = 0; x <= W; x += 8) {
-          const y = base - Math.abs(Math.sin(x / 90 + seed)) * amp - Math.sin(x / 37 + seed * 2) * amp * 0.35;
-          ctx.lineTo(x, y);
-        }
-        ctx.lineTo(W, H); ctx.closePath(); ctx.fillStyle = color; ctx.fill();
-      };
-      ridge(H * 0.92, H * 0.34, gold ? "rgba(212,175,55,0.07)" : "rgba(43,108,176,0.10)", 1.7);
-      ridge(H * 0.98, H * 0.22, gold ? "rgba(212,175,55,0.10)" : "rgba(27,77,140,0.14)", 4.2);
-      if (gold) { // vault coins
-        ctx.fillStyle = "rgba(240,200,80,0.20)";
-        for (let i = 0; i < 26; i++) { const x = (i * 67) % W, y = H - 14 - ((i * 29) % 46); ctx.beginPath(); ctx.ellipse(x, y, 13, 4, 0, 0, Math.PI * 2); ctx.fill(); }
-      }
-
       const axisW = 58, timeH = 20;
       const oscId = OSC.find(o => indicators.includes(o));
       const oscH = oscId ? Math.round(H * 0.20) : 0;
       const plotW = W - axisW, plotH = H - timeH - oscH;
-      const view = candles.slice(-90);
+      const view = candles.slice(-48);
       const offset = candles.length - view.length;
       if (!view.length) {
         ctx.fillStyle = "#8aa0b8"; ctx.font = "14px system-ui"; ctx.textAlign = "center";
@@ -87,10 +71,13 @@ export default function Chart({ candles, price, decimals, indicators, settings, 
         ctx.strokeStyle = "rgba(120,150,190,0.12)"; ctx.beginPath(); ctx.moveTo(0, yy); ctx.lineTo(plotW, yy); ctx.stroke();
         ctx.fillStyle = "#7d93ad"; ctx.fillText(fmtPrice(v, decimals), plotW + 5, yy + 3);
       }
+      for (let g = 0; g < view.length; g += 12) {
+        ctx.strokeStyle = "rgba(120,150,190,0.07)"; ctx.beginPath(); ctx.moveTo(x(g), 0); ctx.lineTo(x(g), plotH); ctx.stroke();
+      }
       // time axis
       ctx.textAlign = "center";
       view.forEach((c, i) => {
-        if (i % 18 !== 0) return;
+        if (i % 12 !== 0) return;
         const d = new Date(c.t);
         ctx.fillStyle = "#7d93ad";
         ctx.fillText(`${String(d.getHours()).padStart(2, "0")}:${String(d.getMinutes()).padStart(2, "0")}`, x(i), H - 6);
@@ -113,7 +100,7 @@ export default function Chart({ candles, price, decimals, indicators, settings, 
       };
       overlays.forEach(o => drawLine(o.s, o.color, o.width, o.dash));
       // candles
-      const cw = Math.max(2, (plotW / view.length) * 0.62);
+      const cw = Math.max(3, (plotW / view.length) * 0.66);
       view.forEach((c, i) => {
         const up = c.c >= c.o;
         const col = gold && i === view.length - 1 ? "#f0c850" : up ? "#1db954" : "#e63b4e";
