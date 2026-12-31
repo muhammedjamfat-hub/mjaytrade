@@ -27,6 +27,10 @@ const ICON_PATHS: Record<string, string> = {
   shield: "M12 3l7 3v6c0 4.5-3 7.5-7 9-4-1.5-7-4.5-7-9V6zM9 12l2 2 4-4",
   bell: "M6 16v-5a6 6 0 0112 0v5l1.5 3h-15zM10 21a2 2 0 004 0",
   help: "M12 21a9 9 0 100-18 9 9 0 000 18zM9.5 9.5A2.5 2.5 0 1112 12v1M12 17h.01",
+  tools: "M14.7 6.3a4 4 0 105.4 5L21 10.4a5.5 5.5 0 01-6.8 6.8L7 24.4a2.1 2.1 0 01-3-3l7.2-7.2a5.5 5.5 0 01-.5-7.9zM4 20l3 3",
+  fx: "M5 19c4-8 10-12 14-13M5 5c3 6 8 10 14 11M19 4v4h-4M19 20v-4h-4",
+  chart: "M4 4v16h16M7 15l4-5 3 3 5-7",
+  social: "M9 11a3.5 3.5 0 100-7 3.5 3.5 0 000 7zM2 20c.8-3.4 3.4-5 7-5s6.2 1.6 7 5M16 4.5a3.5 3.5 0 010 6.5M17.5 15.3c2.3.5 3.9 2 4.5 4.7",
 };
 function Icon({ name, size = 20 }: { name: string; size?: number }) {
   return (
@@ -391,7 +395,10 @@ export default function Home() {
             <button key={t} onClick={() => setTradeTab(t)}
               className={`rounded-full px-3 py-1 ${tradeTab === t ? "bg-emerald-500 text-white" : "bg-white/10 text-slate-300"}`}>{label}</button>
           ))}
-          <span className="ml-auto self-center text-[11px] text-slate-400">{quote?.price != null ? fmtPrice(quote.price, asset.decimals) : "—"}</span>
+          <button onClick={() => setSheet("modes")}
+            className="ml-auto flex items-center gap-1 rounded-full bg-white/10 px-2.5 py-1 text-[11px] font-black text-slate-200">
+            <Icon name="tools" size={13} /> {mode === "Classic" ? "Tools" : mode}
+          </button>
         </div>
         <div className="flex gap-2">
           <label className="flex-1"><span className="text-[11px] text-slate-400">Time</span>
@@ -499,7 +506,16 @@ export default function Home() {
             {sheet === "indicators" && <IndicatorManager state={state} setState={setState} />}
             {sheet === "modes" && (
               <div>
-                <SheetTitle>Trading mode</SheetTitle>
+                <SheetTitle>Trading tools</SheetTitle>
+                <div className="mb-4 grid grid-cols-4 gap-2 text-center">
+                  {([["indicators", "Indicators", "fx"], ["insights", "Insights", "insights"], ["chartmenu", "Chart", "chart"], ["social", "Social", "social"]] as const).map(([sh, label, icon]) => (
+                    <button key={sh} onClick={() => setSheet(sh as Sheet)} className="rounded-2xl bg-white/5 py-3">
+                      <span className="mx-auto mb-1 flex justify-center text-emerald-400"><Icon name={icon} size={20} /></span>
+                      <span className="text-[11px] font-bold">{label}</span>
+                    </button>
+                  ))}
+                </div>
+                <p className="mb-2 text-xs font-black uppercase text-slate-400">Trading mode</p>
                 {([["Classic", "Standard Time/Amount trading."], ["Pro", "Signal strip + indicator votes on chart."], ["AI Trader", "AI signal read highlighted; you confirm every trade."], ["Dynamic", "30s expiry, amount set to 1% of balance."]] as const).map(([m, d]) => (
                   <button key={m} onClick={() => {
                     setMode(m); setSheet(null);
