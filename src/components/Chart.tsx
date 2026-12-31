@@ -289,11 +289,11 @@ export default function Chart({ candles, price, decimals, indicators, settings, 
       onPointerUp={() => { dragRef.current = null; }}
       onPointerLeave={() => { dragRef.current = null; setCross(null); }}>
       <canvas ref={ref} />
-      <div className="absolute bottom-8 right-16 z-10 flex gap-1">
+      <div className="absolute left-2 top-2 z-20 flex flex-col gap-1">
         <button aria-label="Zoom in" onClick={() => setVisible(v => Math.max(14, (v || (wrapRef.current && wrapRef.current.clientWidth < 520 ? 26 : 48)) - 8))}
-          className="flex h-8 w-8 items-center justify-center rounded-full bg-black/55 text-lg font-black text-white backdrop-blur">+</button>
+          className="flex h-8 w-8 items-center justify-center rounded-full bg-[#0d1b30]/90 text-lg font-black text-white ring-1 ring-white/25 backdrop-blur">+</button>
         <button aria-label="Zoom out" onClick={() => setVisible(v => Math.min(90, (v || (wrapRef.current && wrapRef.current.clientWidth < 520 ? 26 : 48)) + 10))}
-          className="flex h-8 w-8 items-center justify-center rounded-full bg-black/55 text-lg font-black text-white backdrop-blur">−</button>
+          className="flex h-8 w-8 items-center justify-center rounded-full bg-[#0d1b30]/90 text-lg font-black text-white ring-1 ring-white/25 backdrop-blur">−</button>
         {back > 0 && (
           <button onClick={() => { setBack(0); setCross(null); }}
             className="rounded-full bg-emerald-600 px-3 text-xs font-black text-white">Live</button>
