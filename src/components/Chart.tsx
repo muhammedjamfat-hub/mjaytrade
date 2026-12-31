@@ -1,5 +1,5 @@
 "use client";
-import { useEffect, useRef } from "react";
+import { useEffect, useRef, useState } from "react";
 import {
   adx, alligator, awesomeOscillator, bollinger, chaosBands, ema, fractals, ichimoku,
   macd, parabolicSar, rsi, sma, stochastic, vwap, type Candle, type Series,
@@ -17,6 +17,10 @@ const OSC = ["rsi", "macd", "stochastic", "ao", "adx"];
 export default function Chart({ candles, price, decimals, indicators, settings, gold, openTrades, chartType = "candles" }: Props) {
   const ref = useRef<HTMLCanvasElement>(null);
   const wrapRef = useRef<HTMLDivElement>(null);
+  const [visible, setVisible] = useState(0); // 0 = auto by screen width
+  const [back, setBack] = useState(0); // candles panned into history
+  const [cross, setCross] = useState<number | null>(null);
+  const dragRef = useRef<{ x: number; back: number; moved: boolean } | null>(null);
 
   useEffect(() => {
     const canvas = ref.current, wrap = wrapRef.current;
@@ -38,7 +42,10 @@ export default function Chart({ candles, price, decimals, indicators, settings, 
       const oscId = OSC.find(o => indicators.includes(o));
       const oscH = oscId ? Math.round(H * 0.20) : 0;
       const plotW = W - axisW, plotH = H - timeH - oscH;
-      let view = candles.slice(-48);
+      const autoVisible = W < 520 ? 26 : W < 900 ? 36 : 48;
+      const count = visible || autoVisible;
+      const end = Math.max(count, candles.length - back);
+      let view = candles.slice(Math.max(0, end - count), end);
       if (chartType === "heikin") {
         const ha: typeof view = [];
         view.forEach((cd, i) => {
@@ -48,7 +55,7 @@ export default function Chart({ candles, price, decimals, indicators, settings, 
         });
         view = ha;
       }
-      const offset = candles.length - view.length;
+      const offset = Math.max(0, end - count);
       if (!view.length) {
         ctx.fillStyle = "#8aa0b8"; ctx.font = "14px system-ui"; ctx.textAlign = "center";
         ctx.fillText("Waiting for real market data…", W / 2, H / 2);
@@ -179,6 +186,28 @@ export default function Chart({ candles, price, decimals, indicators, settings, 
         ctx.fillStyle = "#fff"; ctx.font = "bold 10px system-ui"; ctx.textAlign = "center";
         ctx.fillText(label, plotW + axisW / 2, yy + 3.5);
       }
+      // crosshair (touch / drag inspection)
+      if (cross != null && view[cross]) {
+        const c = view[cross];
+        ctx.strokeStyle = "rgba(226,232,240,0.55)"; ctx.setLineDash([3, 3]); ctx.lineWidth = 1;
+        ctx.beginPath(); ctx.moveTo(x(cross), 0); ctx.lineTo(x(cross), plotH); ctx.stroke();
+        ctx.beginPath(); ctx.moveTo(0, y(c.c)); ctx.lineTo(plotW, y(c.c)); ctx.stroke();
+        ctx.setLineDash([]);
+        const d = new Date(c.t);
+        const label = `${String(d.getHours()).padStart(2, "0")}:${String(d.getMinutes()).padStart(2, "0")}  O ${fmtPrice(c.o, decimals)}  H ${fmtPrice(c.h, decimals)}  L ${fmtPrice(c.l, decimals)}  C ${fmtPrice(c.c, decimals)}`;
+        ctx.font = "bold 10px system-ui";
+        const tw = ctx.measureText(label).width + 16;
+        ctx.fillStyle = "rgba(2,10,24,0.92)";
+        ctx.beginPath(); ctx.roundRect(Math.min(Math.max(4, x(cross) - tw / 2), Math.max(4, plotW - tw - 4)), 6, tw, 22, 6); ctx.fill();
+        ctx.fillStyle = c.c >= c.o ? "#4ade80" : "#f87171"; ctx.textAlign = "center";
+        ctx.fillText(label, Math.min(Math.max(4 + tw / 2, x(cross)), Math.max(4 + tw / 2, plotW - tw / 2 - 4)), 20);
+      }
+      if (back > 0) {
+        ctx.fillStyle = "rgba(2,10,24,0.85)";
+        ctx.beginPath(); ctx.roundRect(8, plotH - 30, 118, 22, 11); ctx.fill();
+        ctx.fillStyle = "#fbbf24"; ctx.font = "bold 10px system-ui"; ctx.textAlign = "center";
+        ctx.fillText("Viewing history", 67, plotH - 16);
+      }
       // oscillator panel
       if (oscId && oscH > 30) {
         const top = plotH + 2, h = oscH - 6;
@@ -233,7 +262,43 @@ export default function Chart({ candles, price, decimals, indicators, settings, 
     const ro = new ResizeObserver(draw);
     ro.observe(wrap);
     return () => ro.disconnect();
-  }, [candles, price, decimals, indicators, settings, gold, openTrades, chartType]);
+  }, [candles, price, decimals, indicators, settings, gold, openTrades, chartType, visible, back, cross]);
 
-  return <div ref={wrapRef} className="absolute inset-0"><canvas ref={ref} /></div>;
+  const pickIndex = (clientX: number) => {
+    const wrap = wrapRef.current; if (!wrap) return null;
+    const rect = wrap.getBoundingClientRect();
+    const W = rect.width, axisW = 58;
+    const autoVisible = W < 520 ? 26 : W < 900 ? 36 : 48;
+    const count = visible || autoVisible;
+    const i = Math.floor(((clientX - rect.left) / (W - axisW)) * count);
+    return Math.max(0, Math.min(count - 1, i));
+  };
+  return (
+    <div ref={wrapRef} className="absolute inset-0 touch-none select-none"
+      onPointerDown={e => { dragRef.current = { x: e.clientX, back, moved: false }; setCross(pickIndex(e.clientX)); }}
+      onPointerMove={e => {
+        if (!dragRef.current) return;
+        const dx = e.clientX - dragRef.current.x;
+        if (Math.abs(dx) > 14) {
+          dragRef.current.moved = true;
+          const per = 9;
+          setBack(Math.max(0, Math.min(Math.max(0, candles.length - 20), dragRef.current.back + Math.round(dx / per))));
+          setCross(null);
+        } else setCross(pickIndex(e.clientX));
+      }}
+      onPointerUp={() => { dragRef.current = null; }}
+      onPointerLeave={() => { dragRef.current = null; setCross(null); }}>
+      <canvas ref={ref} />
+      <div className="absolute bottom-8 right-16 z-10 flex gap-1">
+        <button aria-label="Zoom in" onClick={() => setVisible(v => Math.max(14, (v || (wrapRef.current && wrapRef.current.clientWidth < 520 ? 26 : 48)) - 8))}
+          className="flex h-8 w-8 items-center justify-center rounded-full bg-black/55 text-lg font-black text-white backdrop-blur">+</button>
+        <button aria-label="Zoom out" onClick={() => setVisible(v => Math.min(90, (v || (wrapRef.current && wrapRef.current.clientWidth < 520 ? 26 : 48)) + 10))}
+          className="flex h-8 w-8 items-center justify-center rounded-full bg-black/55 text-lg font-black text-white backdrop-blur">−</button>
+        {back > 0 && (
+          <button onClick={() => { setBack(0); setCross(null); }}
+            className="rounded-full bg-emerald-600 px-3 text-xs font-black text-white">Live</button>
+        )}
+      </div>
+    </div>
+  );
 }
