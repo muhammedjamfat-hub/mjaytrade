@@ -228,9 +228,9 @@ export default function Home() {
   }
 
   return (
-    <div className="fixed inset-0 flex overflow-hidden text-white" style={{ background: gold ? "#141003" : "#081426" }}>
+    <div className="fixed inset-0 flex overflow-hidden text-white" style={{ background: gold ? "#141003" : "#0b0e13" }}>
       {/* DESKTOP SIDEBAR */}
-      <aside className="z-30 hidden w-60 shrink-0 flex-col border-r border-white/10 bg-[#081426] px-4 py-5 lg:flex">
+      <aside className="z-30 hidden w-60 shrink-0 flex-col border-r border-white/10 bg-[#0b0e13] px-4 py-5 lg:flex">
         <div className="mb-1 flex items-center gap-2">
           <span className="flex h-10 w-10 items-center justify-center rounded-xl text-lg font-black text-white" style={{ background: "linear-gradient(135deg,#22c55e,#0e7a3d)" }}>M</span>
           <span className="text-xl font-black tracking-tight">MJAY<span className="text-emerald-400">TRADE</span></span>
@@ -342,7 +342,19 @@ export default function Home() {
 
       {/* CHART */}
       {screen === "trade" && (<>
-      <main className="relative z-0 min-h-[36dvh] flex-1">
+      <div className="z-20 flex items-end justify-between px-4 pb-1 pt-1">
+        <div>
+          <span className={`block text-[26px] font-black leading-none tabular-nums ${signal?.direction === "SELL" ? "text-[#f6465d]" : "text-[#16c784]"}`}>
+            {quote?.price != null ? fmtPrice(quote.price, asset.decimals) : "—"}
+          </span>
+          <span className="mt-1 block text-[11px] text-slate-400">{asset.name} · Payout {payout != null ? `+${payout}%` : "—"} · {quote?.status ?? "…"}</span>
+        </div>
+        <div className="text-right text-[11px] leading-relaxed text-slate-400">
+          <span className="block">H {quote?.candles?.length ? fmtPrice(Math.max(...quote.candles.slice(-60).map(c => c.h)), asset.decimals) : "—"}</span>
+          <span className="block">L {quote?.candles?.length ? fmtPrice(Math.min(...quote.candles.slice(-60).map(c => c.l)), asset.decimals) : "—"}</span>
+        </div>
+      </div>
+      <main className="relative z-0 min-h-[32dvh] flex-1">
         <Chart candles={aggregate(quote?.candles ?? [], tf)} price={quote?.price ?? null} decimals={asset.decimals}
           indicators={state.indicators} settings={state.indicatorSettings} gold={gold} chartType={chartType}
           openTrades={openTrades.filter(t => t.assetId === assetId)} />
@@ -358,7 +370,7 @@ export default function Home() {
       </main>
 
       {/* TRADE CARD */}
-      <section className={`z-20 rounded-t-[22px] px-4 pb-3 pt-2.5 shadow-[0_-12px_32px_rgba(0,0,0,.45)] lg:mx-auto lg:mb-3 lg:w-[600px] lg:rounded-[22px] ${gold ? "bg-gradient-to-b from-[#2a2006] to-[#171204] ring-1 ring-amber-500/40" : "bg-[#0c1a30] ring-1 ring-white/[0.07]"}`}>
+      <section className={`z-20 rounded-t-[22px] px-4 pb-3 pt-2.5 shadow-[0_-12px_32px_rgba(0,0,0,.45)] lg:mx-auto lg:mb-3 lg:w-[600px] lg:rounded-[22px] ${gold ? "bg-gradient-to-b from-[#2a2006] to-[#171204] ring-1 ring-amber-500/40" : "bg-[#12161f] ring-1 ring-white/[0.07]"}`}>
         <div className="mx-auto mb-2 h-1 w-10 rounded-full bg-white/15 lg:hidden" />
         <div className="mb-2 flex gap-1 text-xs font-bold">
           {([["classic", "Trade"], ["pending", `Pending${pending.length ? ` (${pending.length})` : ""}`], ["express", "Express"]] as const).map(([t, label]) => (
@@ -404,14 +416,16 @@ export default function Home() {
           <button disabled={!canTrade && tradeTab === "classic"}
             onClick={() => tradeTab === "pending" ? addPending("BUY") : tradeTab === "express" ? express("BUY") : openTrade("BUY")}
             className={`flex-1 rounded-2xl py-4 text-lg font-black text-white transition active:scale-[0.98] disabled:opacity-40 ${highlight === "BUY" ? "ring-4 ring-emerald-300" : ""}`}
-            style={{ background: "linear-gradient(180deg,#22c55e,#15803d)" }}>
-            BUY {payout != null ? <span className="text-sm font-bold opacity-90">+{payout}%</span> : ""}
+            style={{ background: "#16c784" }}>
+            <span className="block text-left leading-tight"><span className="text-sm font-bold">Buy {payout != null ? `+${payout}%` : ""}</span>
+            <span className="block text-base font-black">{quote?.price != null ? fmtPrice(quote.price, asset.decimals) : "—"}</span></span>
           </button>
           <button disabled={!canTrade && tradeTab === "classic"}
             onClick={() => tradeTab === "pending" ? addPending("SELL") : tradeTab === "express" ? express("SELL") : openTrade("SELL")}
             className={`flex-1 rounded-2xl py-4 text-lg font-black text-white transition active:scale-[0.98] disabled:opacity-40 ${highlight === "SELL" ? "ring-4 ring-red-300" : ""}`}
-            style={{ background: "linear-gradient(180deg,#ef4444,#b91c1c)" }}>
-            SELL {payout != null ? <span className="text-sm font-bold opacity-90">+{payout}%</span> : ""}
+            style={{ background: "#f6465d" }}>
+            <span className="block text-right leading-tight"><span className="text-sm font-bold">Sell {payout != null ? `+${payout}%` : ""}</span>
+            <span className="block text-base font-black">{quote?.price != null ? fmtPrice(quote.price, asset.decimals) : "—"}</span></span>
           </button>
         </div>
         {!canTrade && tradeTab === "classic" && (
@@ -426,7 +440,7 @@ export default function Home() {
       </section>
 
         {openTrades.length > 0 && (
-          <section className="z-20 bg-[#0c1a30] px-4 py-1.5 lg:mx-auto lg:w-[600px]">
+          <section className="z-20 bg-[#12161f] px-4 py-1.5 lg:mx-auto lg:w-[600px]">
             {openTrades.slice(0, 2).map(t => {
               const left = Math.max(0, Math.ceil((t.expiresAt - now) / 1000));
               const cur = t.assetId === assetId ? quote?.price ?? null : null;
@@ -453,7 +467,7 @@ export default function Home() {
       </>)}
 
       {/* BOTTOM NAV */}
-      <nav className="z-20 flex items-end justify-around border-t border-white/[0.06] bg-[#081426] px-1 pb-3 pt-1.5 lg:hidden">
+      <nav className="z-20 mx-3 mb-3 flex items-end justify-around rounded-full bg-[#171c26]/95 px-1 pb-2 pt-1.5 shadow-[0_8px_28px_rgba(0,0,0,.55)] ring-1 ring-white/[0.07] backdrop-blur lg:hidden">
         <NavBtn icon="trade" label="Trade" active={screen === "trade"} onClick={() => setScreen("trade")} />
         <NavBtn icon="markets" label="Markets" active={screen === "markets"} onClick={() => setScreen("markets")} />
         <NavBtn icon="trades" label="Trades" active={screen === "history"} onClick={() => setScreen("history")} badge={openTrades.length || undefined} />
